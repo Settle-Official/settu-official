@@ -187,7 +187,8 @@ export async function alertRampEvent(details: {
   rate?: number | string;
   payoutValue?: number | string; // offramp: fiat; onramp: USDC
   payoutUnit?: string;
-  stellarAddress?: string; // onramp: where USDC is delivered
+  stellarAddress?: string; // onramp: where USDC is delivered (on any chain)
+  deliveryChainLabel?: string; // onramp: the chain stellarAddress is on (default Stellar)
   sourceChain?: string; // offramp: where the USDC was burned (stellar/arbitrum/solana/…)
   reference?: string;
 }): Promise<boolean> {
@@ -260,7 +261,7 @@ export async function alertRampEvent(details: {
     details.payoutValue !== undefined &&
       `Payout: ${fmtMoney(details.payoutValue)}${payoutUnit}`,
     details.stellarAddress &&
-      `Stellar: <code>${escapeHtml(details.stellarAddress)}</code>`,
+      `${escapeHtml(details.deliveryChainLabel ?? "Stellar")}: <code>${escapeHtml(details.stellarAddress)}</code>`,
     `Time: ${new Date().toISOString()}`,
   ].filter(Boolean);
 

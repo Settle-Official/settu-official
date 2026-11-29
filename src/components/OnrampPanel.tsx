@@ -21,12 +21,43 @@ import {
 } from "@/components/app/OnrampKycFields";
 import { TransactionStorage } from "@/lib/transaction-storage";
 import type { OnrampProviderAccount } from "@/lib/offramp/types";
+import {
+  deliveryChainLabel,
+  isDirectDelivery,
+  isValidDeliveryAddress,
+  onrampDeliveryChainOptions,
+  paycrestNetworkFor,
+  type OnrampDeliveryChain,
+} from "@/lib/onramp/delivery-chains";
 
 const PAYCREST_API_BASE = "https://api.paycrest.io/v1";
 // The v2 quote endpoint reports the BUY side (fiat → USDC) separately, with
 // the same provider selection order creation uses, so it says whether an
-// onramp can be filled at all. Paycrest settles onramps on Base.
-const PAYCREST_BUY_QUOTE_BASE = "https://api.paycrest.io/v2/rates/base/USDC";
+// onramp can be filled at all. Asked on the network the order will settle on
+// (Base for Stellar orders, the chain itself for direct ones): buy-side
+// liquidity differs per network.
+const buyQuoteBase = (chain: OnrampDeliveryChain) =>
+  `https://api.paycrest.io/v2/rates/${paycrestNetworkFor(chain)}/USDC`;
+
+// Build-time env, so computed once.
+const DELIVERY_CHAIN_OPTIONS = onrampDeliveryChainOptions();
+
+const ADDRESS_PLACEHOLDER: Record<OnrampDeliveryChain, string> = {
+  stellar: "G.....",
+  base: "0x.....",
+  ethereum: "0x.....",
+  arbitrum: "0x.....",
+  polygon: "0x.....",
+  solana: "Solana address",
+};
+const ADDRESS_HINT: Record<OnrampDeliveryChain, string> = {
+  stellar: "Enter a valid Stellar address (starts with G, 56 characters).",
+  base: "Enter a valid Base address (0x followed by 40 characters).",
+  ethereum: "Enter a valid Ethereum address (0x followed by 40 characters).",
+  arbitrum: "Enter a valid Arbitrum address (0x followed by 40 characters).",
+  polygon: "Enter a valid Polygon address (0x followed by 40 characters).",
+  solana: "Enter a valid Solana address.",
+};
 // Asked when no amount is typed yet: comfortably above any minimum.
 const AVAILABILITY_PROBE_USDC = 10;
 
@@ -48,13 +79,15 @@ type OnrampPhase =
   | "done"
   | "error";
 
-const isValidStellarAddress = (address: string) =>
-  /^G[A-Z0-9]{55}$/.test(address);
 
 export interface OnrampPanelProps {
   readonly isConnected: boolean;
   readonly isConnecting: boolean;
   readonly walletAddress?: string;
+  /** The chain the USDC is delivered on, and the connected wallet's chain. */
+  readonly deliveryChain?: OnrampDeliveryChain;
+  /** Switching chain also switches the connected wallet (the dashboard tears the old one down). */
+  readonly onDeliveryChainChange?: (next: OnrampDeliveryChain) => void;
   readonly onConnect: () => void;
   /** Fired once delivery is confirmed — a signal to refresh platform stats,
    * not a write trigger. The write itself happens server-side in
@@ -80,12 +113,19 @@ const ONRAMP_STEPS = [
   { keys: ["deposited"], label: "Payment received" },
   { keys: ["validated"], label: "Confirmed by provider" },
   { keys: ["settling", "settled"], label: "Releasing your USDC" },
+  // Stellar orders only — direct orders go straight from Paycrest to the
+  // wallet, so the step is dropped for them (see stepsFor).
   { keys: ["bridging"], label: "Bridging to your Stellar wallet" },
   { keys: ["delivered"], label: "Delivered to your wallet" },
 ] as const;
 
-const onrampStepIndex = (status: string) =>
-  ONRAMP_STEPS.findIndex((s) => (s.keys as readonly string[]).includes(status));
+const stepsFor = (chain: OnrampDeliveryChain) =>
+  isDirectDelivery(chain)
+    ? ONRAMP_STEPS.filter((s) => !(s.keys as readonly string[]).includes("bridging"))
+    : ONRAMP_STEPS;
+
+const onrampStepIndex = (status: string, chain: OnrampDeliveryChain) =>
+  stepsFor(chain).findIndex((s) => (s.keys as readonly string[]).includes(status));
 
 // The design's own class vocabulary, shared with FormCard.
 const SECTION_HEADING =
@@ -100,6 +140,8 @@ export function OnrampPanel({
   isConnected,
   isConnecting,
   walletAddress,
+  deliveryChain = "stellar",
+  onDeliveryChainChange,
   onConnect,
   onDelivered,
   onSettled,
@@ -366,6 +408,17 @@ export function OnrampPanel({
   const destinationAddress = useCustomAddress
     ? customAddress.trim()
     : walletAddress;
+  const chainLabel = deliveryChainLabel(deliveryChain);
+  const customAddressValid = isValidDeliveryAddress(deliveryChain, customAddress.trim());
+  // A different chain means a different wallet: a typed address for the old
+  // one must not silently carry over.
+  const lastChainRef = useRef(deliveryChain);
+  useEffect(() => {
+    if (lastChainRef.current === deliveryChain) return;
+    lastChainRef.current = deliveryChain;
+    setUseCustomAddress(false);
+    setCustomAddress("");
+  }, [deliveryChain]);
 
   // Whichever side was typed, resolve both. `fiatAmount` is what gets sent.
   const typed = Number.parseFloat(amount);
@@ -389,7 +442,7 @@ export function OnrampPanel({
     const debounce = setTimeout(async () => {
       try {
         const res = await fetch(
-          `${PAYCREST_BUY_QUOTE_BASE}/${probeUsdc}/${encodeURIComponent(currency)}?side=buy`,
+          `${buyQuoteBase(deliveryChain)}/${probeUsdc}/${encodeURIComponent(currency)}?side=buy`,
         );
         const payload = await res.json().catch(() => null);
         if (!cancelled) setBuyAvailability(readBuyAvailability(res.status, payload));
@@ -401,7 +454,7 @@ export function OnrampPanel({
       cancelled = true;
       clearTimeout(debounce);
     };
-  }, [currency, probeUsdc, phase]);
+  }, [currency, probeUsdc, phase, deliveryChain]);
 
   const canSubmit =
     isConnected &&
@@ -416,7 +469,7 @@ export function OnrampPanel({
     !!accountName &&
     kycDraftError(kyc, accountName) === null &&
     !!destinationAddress &&
-    (!useCustomAddress || isValidStellarAddress(customAddress.trim()));
+    (!useCustomAddress || customAddressValid);
 
   // Step 1 on a phone gates on everything except identity, which is what
   // step 2 is about to ask for. Step 2 (and the desktop form) gates on the
@@ -434,7 +487,7 @@ export function OnrampPanel({
     accountNumber.length === 10 &&
     !!accountName &&
     !!destinationAddress &&
-    (!useCustomAddress || isValidStellarAddress(customAddress.trim()));
+    (!useCustomAddress || customAddressValid);
   const showDetailsStep = !isPhone || phoneStep === 1;
   const showIdentityStep = !isPhone || phoneStep === 2;
 
@@ -479,7 +532,8 @@ export function OnrampPanel({
         // rate back; the order's own rate is preferred when it does.
         estimatedUsdc: usdcAmount?.toFixed(2),
         currency,
-        userStellarAddress: destinationAddress,
+        deliveryChain,
+        recipientAddress: destinationAddress,
         refundAccount: {
           institution: bank,
           accountIdentifier: accountNumber,
@@ -545,6 +599,7 @@ export function OnrampPanel({
     return (
       <VirtualAccountView
         account={providerAccount}
+        chainLabel={chainLabel}
         status={status}
         onCancel={reset}
         onCheckNow={checkNow}
@@ -593,6 +648,7 @@ export function OnrampPanel({
         {providerAccount && (
           <VirtualAccountView
             account={providerAccount}
+            chainLabel={chainLabel}
             status={status}
             onCancel={reset}
             onCheckNow={checkNow}
@@ -600,7 +656,7 @@ export function OnrampPanel({
           />
         )}
         <FlowModal dismissable={false} onDismiss={() => {}}>
-          <OnrampProgressCard status={status} />
+          <OnrampProgressCard status={status} chain={deliveryChain} />
         </FlowModal>
       </>
     );
@@ -637,16 +693,40 @@ export function OnrampPanel({
           className="rounded-[20px] bg-[#2b2a2a] px-[30px] py-[18px] font-[family-name:var(--font-sora)] text-[15px] leading-[23px] text-[#f1d6d7] max-[720px]:rounded-[14px] max-[720px]:px-[16px] max-[720px]:py-[14px] max-[720px]:text-[13px] max-[720px]:leading-[20px]"
         >
           <span className="font-semibold text-white">
-            Buying USDC with {currency} is temporarily unavailable.
+            Buying USDC with {currency}
+            {deliveryChain === "stellar" ? "" : ` on ${chainLabel}`} is temporarily unavailable.
           </span>{" "}
           Our payment partner has no provider for it right now, so an order can&rsquo;t
-          be created. Please check back later. Selling USDC (offramp) is working
-          normally.
+          be created.{" "}
+          {DELIVERY_CHAIN_OPTIONS.length > 1
+            ? "Try another network, or check back later."
+            : "Please check back later."}{" "}
+          Selling USDC (offramp) is working normally.
         </p>
       )}
       {showDetailsStep && (
         <section className="flex flex-col gap-[30px] max-[720px]:gap-[22px]">
           <h2 className={SECTION_HEADING}>Onramp information</h2>
+
+          {DELIVERY_CHAIN_OPTIONS.length > 1 && (
+            <div className="flex flex-col gap-[14px] max-[720px]:gap-[10px]">
+              <span className={FIELD_LABEL}>Receive on</span>
+              {/* Switching tears down the connected wallet (the dashboard
+                  can only hold one chain's wallet at a time); the USDC lands
+                  in the wallet connected for the chosen network. */}
+              <AppSelect
+                aria-label="Receive on network"
+                value={deliveryChain}
+                onChange={(value) => {
+                  if (value === deliveryChain) return;
+                  onDeliveryChainChange?.(value as OnrampDeliveryChain);
+                }}
+                options={DELIVERY_CHAIN_OPTIONS}
+                placeholder="Select"
+                disabled={isSubmitting}
+              />
+            </div>
+          )}
 
           <div className="flex flex-col gap-[10px] border-b-[0.4px] border-[#6a6969] pb-[20px] max-[720px]:pb-[16px]">
             <div className="flex flex-col gap-[14px] max-[720px]:gap-[10px]">
@@ -758,7 +838,7 @@ export function OnrampPanel({
                     <dt>Delivered to</dt>
                     <dd className="min-w-0 break-all text-right text-white">
                       {destinationAddress
-                        ? `${destinationAddress.slice(0, 6)}…${destinationAddress.slice(-6)}`
+                        ? `${chainLabel} · ${destinationAddress.slice(0, 6)}…${destinationAddress.slice(-6)}`
                         : "—"}
                     </dd>
                   </div>
@@ -831,8 +911,8 @@ export function OnrampPanel({
       {showDetailsStep && (
         <div className="flex flex-col gap-[20px] max-[720px]:gap-[16px]">
           <p className="rounded-[20px] bg-[#2b2a2a] px-[30px] py-[16px] text-center font-[family-name:var(--font-sora)] text-[14px] leading-[22px] text-[#bdbcbc] max-[720px]:rounded-[14px] max-[720px]:px-[16px] max-[720px]:text-left max-[720px]:text-[12px] max-[720px]:leading-[18px]">
-            By default, USDC is sent to your connected wallet address. Tick the box below to
-            send it to a different Stellar address instead.
+            By default, USDC is sent to your connected {chainLabel} wallet. Tick the box below to
+            send it to a different {chainLabel} address instead.
           </p>
           <label className="flex cursor-pointer items-center gap-[12px] font-[family-name:var(--font-sora)] text-[16px] leading-[20px] text-[#e6e3e3] max-[720px]:gap-[10px] max-[720px]:text-[14px]">
             <input
@@ -850,14 +930,14 @@ export function OnrampPanel({
             >
               {useCustomAddress && <CheckIcon size={14} strokeWidth={3} />}
             </span>
-            Send to a different Stellar address
+            Send to a different {chainLabel} address
           </label>
           {useCustomAddress && (
             <div className="flex flex-col gap-[14px] max-[720px]:gap-[10px]">
-              <span className={FIELD_LABEL}>Destination Stellar Address</span>
+              <span className={FIELD_LABEL}>Destination {chainLabel} Address</span>
               <div
                 className={`${FIELD_BOX} ${
-                  customAddress.trim() && !isValidStellarAddress(customAddress.trim())
+                  customAddress.trim() && !customAddressValid
                     ? "border-[#ac4747]"
                     : "border-[#d7d6d6]/70 focus-within:border-[#d7d6d6]"
                 }`}
@@ -866,14 +946,14 @@ export function OnrampPanel({
                   type="text"
                   value={customAddress}
                   onChange={(e) => setCustomAddress(e.target.value)}
-                  placeholder="G....."
-                  aria-label="Destination Stellar address"
+                  placeholder={ADDRESS_PLACEHOLDER[deliveryChain]}
+                  aria-label={`Destination ${chainLabel} address`}
                   className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#8d8c8c]"
                 />
               </div>
-              {customAddress.trim() && !isValidStellarAddress(customAddress.trim()) && (
+              {customAddress.trim() && !customAddressValid && (
                 <span className="font-[family-name:var(--font-sora)] text-[14px] leading-[18px] text-[#ac4747]">
-                  Enter a valid Stellar address (starts with G, 56 characters).
+                  {ADDRESS_HINT[deliveryChain]}
                 </span>
               )}
             </div>
@@ -911,12 +991,14 @@ export function OnrampPanel({
 
 function VirtualAccountView({
   account,
+  chainLabel,
   status,
   onCancel,
   onCheckNow,
   checkState,
 }: {
   account: OnrampProviderAccount;
+  chainLabel: string;
   status: string;
   onCancel: () => void;
   onCheckNow: () => void;
@@ -936,8 +1018,8 @@ function VirtualAccountView({
           Send {account.currency} {account.amountToTransfer}
         </h2>
         <p className="font-[family-name:var(--font-sora)] text-[16px] leading-[24px] text-[#a19d9d] max-[720px]:text-[13px] max-[720px]:leading-[19px]">
-          Transfer the exact amount to the account below. USDC is delivered to your Stellar
-          wallet once received.
+          Transfer the exact amount to the account below. USDC is delivered to your{" "}
+          {chainLabel} wallet once received.
         </p>
       </div>
 
@@ -1016,8 +1098,15 @@ function VirtualAccountView({
  * The in-flight card, shown over a blurred deposit screen — the onramp's
  * counterpart to the offramp's "Processing Offramp" stepper.
  */
-function OnrampProgressCard({ status }: { readonly status: string }) {
-  const activeIndex = onrampStepIndex(status);
+function OnrampProgressCard({
+  status,
+  chain,
+}: {
+  readonly status: string;
+  readonly chain: OnrampDeliveryChain;
+}) {
+  const steps = stepsFor(chain);
+  const activeIndex = onrampStepIndex(status, chain);
   return (
     <div className="flex w-[398px] max-w-full flex-col gap-[28px] rounded-[20px] bg-[#232222] px-[24px] py-[28px] max-[720px]:gap-[22px] max-[720px]:rounded-[14px] max-[720px]:px-[20px] max-[720px]:py-[24px]">
       <div className="flex flex-col gap-[6px]">
@@ -1029,10 +1118,10 @@ function OnrampProgressCard({ status }: { readonly status: string }) {
         </p>
       </div>
       <ol className="flex flex-col">
-        {ONRAMP_STEPS.map((step, i) => {
+        {steps.map((step, i) => {
           const done = activeIndex > i;
           const current = activeIndex === i;
-          const last = i === ONRAMP_STEPS.length - 1;
+          const last = i === steps.length - 1;
           return (
             <li key={step.label} className="flex gap-[14px]">
               <div className="flex flex-col items-center">

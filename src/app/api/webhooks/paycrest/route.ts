@@ -8,6 +8,13 @@ import { setPayoutStatus, claimSettlementRecording } from "@/lib/offramp/payout-
 import type { PayoutStatus, OnrampStatus } from "@/lib/offramp/types";
 import { updateOnrampOrder, getOnrampOrder } from "@/lib/onramp/onramp-store";
 import { handleOnrampSettled } from "@/lib/onramp/handle-settlement";
+import { markOnrampDelivered } from "@/lib/onramp/mark-delivered";
+import {
+  deliveryAddressOf,
+  deliveryChainLabel,
+  deliveryChainOf,
+  isDirectDelivery,
+} from "@/lib/onramp/delivery-chains";
 import { notify, alertOfframpEvent, alertRampEvent } from "@/lib/notify/telegram";
 import { PLATFORM_FEE_RATE } from "@/lib/offramp/fiat-conversion";
 import { getOrderMeta } from "@/lib/offramp/order-meta-store";
@@ -145,14 +152,24 @@ export async function POST(request: NextRequest) {
           rate: rec?.rate ?? (data?.rate ? Number(data.rate) : undefined),
           payoutValue: data?.amount, // USDC delivered
           payoutUnit: "USDC",
-          stellarAddress: rec?.userStellarAddress,
+          stellarAddress: rec ? deliveryAddressOf(rec) : undefined,
+          deliveryChainLabel: rec ? deliveryChainLabel(deliveryChainOf(rec)) : undefined,
         }),
       );
 
       if (status === "settled") {
-        // Bridge inline. handleOnrampSettled is lock-guarded and hold-and-alert
-        // on failure, so it's safe under Paycrest's retries.
-        await handleOnrampSettled(orderId, data?.amount, data?.txHash);
+        if (isDirectDelivery(deliveryChainOf(onrampRecord))) {
+          // Paycrest paid the user's own wallet: settled is delivery. Nothing
+          // to bridge (and handleOnrampSettled refuses direct orders anyway).
+          await markOnrampDelivered(orderId, {
+            deliveryTxHash: data?.txHash,
+            deliveredUsdc: data?.amount,
+          });
+        } else {
+          // Bridge inline. handleOnrampSettled is lock-guarded and hold-and-alert
+          // on failure, so it's safe under Paycrest's retries.
+          await handleOnrampSettled(orderId, data?.amount, data?.txHash);
+        }
       }
 
       return NextResponse.json({ success: true });

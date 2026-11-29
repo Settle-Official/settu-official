@@ -4,14 +4,27 @@ import { createOnrampOrder } from "@/lib/onramp/onramp-store";
 import { validateAddress, validateAmount } from "@/lib/offramp/utils/validation";
 import { alertRampEvent } from "@/lib/notify/telegram";
 import { buildOnrampKyc, describePaycrestRejection } from "@/lib/onramp/kyc";
+import {
+  deliveryChainLabel,
+  isDirectDelivery,
+  isOnrampChainEnabled,
+  isValidDeliveryAddress,
+  parseDeliveryChain,
+  paycrestNetworkFor,
+} from "@/lib/onramp/delivery-chains";
+import { checkSolanaUsdcAccount } from "@/lib/onramp/solana-usdc-account";
+import { SOLANA_CONFIG } from "@/lib/solana/config";
 
 /**
  * Create an onramp order.
  *
- * The user pays fiat into the returned virtual account. Paycrest delivers USDC
- * to the PLATFORM Base hot wallet (not the user — Paycrest has no Stellar
- * support). On the `settled` webhook the server bridges Base→Stellar to the
- * user's address, which is persisted here keyed by order id.
+ * The user pays fiat into the returned virtual account. Where the USDC goes
+ * depends on the delivery chain (see delivery-chains.ts):
+ *  - Stellar: Paycrest settles to the PLATFORM Base hot wallet (it has no
+ *    Stellar support), and the `settled` webhook bridges Base→Stellar to the
+ *    user's address, which is persisted here keyed by order id.
+ *  - Every other chain: Paycrest settles straight to the user's own wallet on
+ *    that network. Nothing custodial; `settled` is delivery.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -20,17 +33,33 @@ export async function POST(request: NextRequest) {
       throw new Error("PAYCREST_API_KEY not configured");
     }
 
-    const hotWallet = process.env.ONRAMP_HOT_WALLET_ADDRESS;
-    if (!hotWallet || !validateAddress(hotWallet, "base")) {
-      // Config error — don't expose specifics to the client.
-      throw new Error("Onramp hot wallet not configured");
-    }
-
     const body = await request.json();
+
+    // Absent means Stellar: the agent and any older client only ever send
+    // `userStellarAddress`.
+    const deliveryChain = parseDeliveryChain(body?.deliveryChain ?? "stellar");
+    if (!deliveryChain || !isOnrampChainEnabled(deliveryChain)) {
+      return NextResponse.json(
+        { error: "Buying USDC on that network isn't available" },
+        { status: 400 },
+      );
+    }
+    const direct = isDirectDelivery(deliveryChain);
+
+    let hotWallet: string | undefined;
+    if (!direct) {
+      hotWallet = process.env.ONRAMP_HOT_WALLET_ADDRESS;
+      if (!hotWallet || !validateAddress(hotWallet, "base")) {
+        // Config error — don't expose specifics to the client.
+        throw new Error("Onramp hot wallet not configured");
+      }
+    }
 
     const fiatAmount = String(body?.fiatAmount ?? "");
     const currency = String(body?.currency ?? "").toUpperCase();
-    const userStellarAddress = String(body?.userStellarAddress ?? "").trim();
+    const recipientAddress = String(
+      body?.recipientAddress ?? body?.userStellarAddress ?? "",
+    ).trim();
     const country = body?.country ? String(body.country).trim() : undefined;
     const rate = body?.rate ? Number(body.rate) : undefined;
     const reference = body?.reference ? String(body.reference) : undefined;
@@ -50,9 +79,9 @@ export async function POST(request: NextRequest) {
     if (!currency) {
       return NextResponse.json({ error: "Missing currency" }, { status: 400 });
     }
-    if (!validateAddress(userStellarAddress, "stellar")) {
+    if (!isValidDeliveryAddress(deliveryChain, recipientAddress)) {
       return NextResponse.json(
-        { error: "Invalid Stellar recipient address" },
+        { error: `Invalid ${deliveryChainLabel(deliveryChain)} recipient address` },
         { status: 400 },
       );
     }
@@ -75,13 +104,42 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: kyc.error }, { status: 400 });
     }
 
+    // Paycrest can only settle on Solana into an existing USDC token account;
+    // without one the user would pay and the USDC could not land. Checked
+    // before the order exists, so nothing has been taken yet.
+    if (deliveryChain === "solana") {
+      const rpcUrl = process.env.SOLANA_RPC_URL;
+      const state = rpcUrl
+        ? await checkSolanaUsdcAccount(recipientAddress, {
+            rpcUrl,
+            mint: SOLANA_CONFIG.usdcMint,
+          })
+        : "unknown";
+      if (state === "missing") {
+        return NextResponse.json(
+          {
+            error:
+              "This Solana wallet has no USDC account yet. Add USDC in your wallet app (or receive any amount of USDC once), then try again.",
+          },
+          { status: 400 },
+        );
+      }
+      if (state === "unknown") {
+        return NextResponse.json(
+          { error: "We couldn't check your Solana wallet right now. Please try again in a moment." },
+          { status: 503 },
+        );
+      }
+    }
+
     const paycrest = new PaycrestAdapter(apiKey);
     const order = await paycrest.createOnrampOrder({
       fiatAmount,
       currency,
       country,
-      recipientAddress: hotWallet, // platform Base hot wallet
-      network: "base",
+      // Direct: the user's own wallet. Stellar: the platform Base hot wallet.
+      recipientAddress: direct ? recipientAddress : hotWallet!,
+      network: paycrestNetworkFor(deliveryChain),
       cryptoCurrency: "USDC",
       refundAccount,
       kyc: kyc.kyc,
@@ -94,7 +152,8 @@ export async function POST(request: NextRequest) {
     // enrichment (the webhook payload lacks them).
     await createOnrampOrder({
       orderId: order.id,
-      userStellarAddress,
+      deliveryChain,
+      ...(direct ? { recipientAddress } : { userStellarAddress: recipientAddress }),
       fiatAmount,
       currency,
       status: "pending",
@@ -129,13 +188,15 @@ export async function POST(request: NextRequest) {
       amountInUnit: currency,
       rate,
       payoutUnit: "USDC",
-      stellarAddress: userStellarAddress,
+      stellarAddress: recipientAddress,
+      deliveryChainLabel: deliveryChainLabel(deliveryChain),
     });
 
     return NextResponse.json({
       data: {
         id: order.id,
         status: order.status,
+        deliveryChain,
         providerAccount: order.providerAccount,
         // Both are needed by the caller to record how much USDC the order
         // actually buys. Without them the client stored an empty amount,

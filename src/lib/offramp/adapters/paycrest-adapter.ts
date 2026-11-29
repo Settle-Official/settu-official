@@ -356,6 +356,10 @@ export class PaycrestAdapter implements PayoutProviderAdapter {
     id: string;
     status: string;
     direction?: string;
+    /** Settlement tx on the order's network, once settled. */
+    txHash?: string;
+    /** Token amount (USDC) the order settled. */
+    amount?: string;
   }> {
     return this.fetch(
       `/sender/orders/${orderId}`,

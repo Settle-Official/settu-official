@@ -37,6 +37,11 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 import { closeSheet } from "@/lib/wallet/appkit";
 import { isMobileBrowser } from "@/lib/platform";
 import { sourceChainOptions } from "@/lib/offramp/source-chain-options";
+import {
+  isOnrampChainEnabled,
+  parseDeliveryChain,
+  type OnrampDeliveryChain,
+} from "@/lib/onramp/delivery-chains";
 import { raceBurnAgainstRecovery } from "@/lib/offramp/burn-race";
 import { transfersAwaitingBurn } from "@/lib/offramp/resume-burn";
 import { friendlyOrderError } from "@/lib/offramp/paycrest-order-errors";
@@ -453,16 +458,22 @@ export function StellarampDashboard({
   // is ever connected at a time; switching the source-chain dropdown tears
   // the others down (see handleSourceChainChange).
   // Shared with the whole app shell (see ActiveWallet.tsx), so the wallet and
-  // the chosen source chain survive leaving this screen. Onramp only ever
-  // uses Stellar, whatever the offramp last used.
+  // the chosen source chain survive leaving this screen. Onramp shares the
+  // same choice when that chain can receive onramps (see delivery-chains.ts),
+  // and falls back to Stellar when it can't (e.g. Optimism, offramp-only).
   const {
     evm: evmWallet,
     solana: solanaWallet,
     sourceChain: sharedSourceChain,
     setSourceChain,
   } = useActiveWallet();
+  const sharedAsDelivery = parseDeliveryChain(sharedSourceChain);
   const sourceChain: OfframpSourceChainKey =
-    initialMode === "onramp" ? "stellar" : sharedSourceChain;
+    initialMode === "onramp"
+      ? sharedAsDelivery && isOnrampChainEnabled(sharedAsDelivery)
+        ? sharedSourceChain
+        : "stellar"
+      : sharedSourceChain;
 
   // Phones only: keep the offramp's source chain across a remount (sidebar →
   // another screen → back) and a reload, or the restored EVM/Solana wallet is
@@ -581,7 +592,9 @@ export function StellarampDashboard({
   // the header (and handleConnect/handleDisconnect below) silently fall back
   // to the Stellar wallet while the user is actually on a Solana/EVM source.
   const isOfframpSurface = mode === "offramp" || mode === "agent";
-  const headerUsesExternal = isOfframpSurface && isExternalSource;
+  // Onramp now follows the chosen chain too (sourceChain above already falls
+  // back to Stellar where onramp can't deliver), so every surface does.
+  const headerUsesExternal = isExternalSource;
 
   const activeSourceChainLabel =
     sourceChain === "stellar"
@@ -854,17 +867,17 @@ export function StellarampDashboard({
   // One path for every platform — the kit's modal picks the wallet and handles
   // extension, in-app browser and mobile deep-link transports itself.
   const handleConnect = async () => {
-    // Onramp is always Stellar; an offramp with the Stellar source keeps the
-    // original Stellar Wallets Kit path below entirely unchanged. A
-    // non-Stellar offramp source opens its own picker — Agent Mode is an
-    // offramp surface too (isOfframpSurface), not just the FormCard tab.
-    if (isOfframpSurface && isSolanaSource) {
+    // Stellar keeps the original Stellar Wallets Kit path below entirely
+    // unchanged. A non-Stellar chain opens its own picker, on every surface:
+    // offramp, Agent Mode, and onramp (which only lands on a non-Stellar
+    // chain when that chain can receive onramps).
+    if (isSolanaSource) {
       void solanaWallet.connect().catch((e: any) => {
         setToastError(e?.message || "Failed to connect wallet");
       });
       return;
     }
-    if (isOfframpSurface && isEvmSource) {
+    if (isEvmSource) {
       void evmWallet.openConnect().catch((e: any) => {
         // Declining in the wallet is a normal action, not an error.
         const message = e?.message || "Failed to connect wallet";
@@ -902,12 +915,10 @@ export function StellarampDashboard({
   };
 
   const handleDisconnect = async () => {
-    // Disconnect whichever wallet is actually in use — a non-Stellar path
-    // only applies to an offramp surface (FormCard or Agent Mode); onramp is
-    // always Stellar.
-    if (isOfframpSurface && isSolanaSource) {
+    // Disconnect whichever wallet is actually in use.
+    if (isSolanaSource) {
       await solanaWallet.disconnect();
-    } else if (isOfframpSurface && isEvmSource) {
+    } else if (isEvmSource) {
       await evmWallet.disconnect();
     } else {
       await disconnect();
@@ -2366,22 +2377,26 @@ export function StellarampDashboard({
             // branch below keeps the old three-card grid for the
             // (now unused) non-embedded dashboard.
             <OnrampPanel
-              isConnected={isConnected}
-              isConnecting={isConnecting}
-              walletAddress={wallet?.publicKey}
+              isConnected={uiIsConnected}
+              isConnecting={uiIsConnecting}
+              walletAddress={activeUserAddress}
+              deliveryChain={sourceChain as OnrampDeliveryChain}
+              onDeliveryChainChange={handleSourceChainChange}
               onConnect={handleConnect}
               onDelivered={handleOnrampDelivered}
               onSettled={refreshStellarBalance}
-              usdcBalance={stellarUsdcBalanceRaw}
+              usdcBalance={sourceChain === "stellar" ? stellarUsdcBalanceRaw : null}
               isLoadingBalance={isLoadingBalance}
             />
           ) : mode === "onramp" ? (
             <div className="grid grid-cols-[1fr_370px] gap-3 max-[1100px]:grid-cols-1">
               <div className="max-[1100px]:order-1">
                 <OnrampPanel
-                  isConnected={isConnected}
-                  isConnecting={isConnecting}
-                  walletAddress={wallet?.publicKey}
+                  isConnected={uiIsConnected}
+                  isConnecting={uiIsConnecting}
+                  walletAddress={activeUserAddress}
+                  deliveryChain={sourceChain as OnrampDeliveryChain}
+                  onDeliveryChainChange={handleSourceChainChange}
                   onConnect={handleConnect}
                   onDelivered={handleOnrampDelivered}
                   onSettled={refreshStellarBalance}
