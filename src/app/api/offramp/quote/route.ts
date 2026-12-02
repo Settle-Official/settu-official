@@ -9,6 +9,7 @@ import {
   validateCurrency,
 } from "@/lib/offramp/utils/validation";
 import { selectTopProviders } from "@/lib/offramp/provider-routing";
+import { capToPaycrestMarket } from "@/lib/offramp/paycrest-rate-cap";
 import {
   MIN_USDC_AMOUNT,
   fiatToUsdc,
@@ -214,6 +215,21 @@ export async function POST(request: NextRequest) {
         if (selection.providerIds.length > 0) {
           rate = selection.rate;
           providerIds = selection.providerIds;
+        }
+      }
+
+      // Paycrest refuses an order rate more than its tolerance above its own
+      // market rate for this amount, and the book can price a band above that.
+      // Quote what an order can actually be placed at, not the book's figure.
+      if (rate !== undefined) {
+        try {
+          const marketRate = await paycrest.getRate(token, receiveAmount, fiatCode, {
+            network: resolvedNetwork,
+          });
+          rate = capToPaycrestMarket(rate, marketRate);
+        } catch {
+          // No market rate — quote the book rate; the order route still
+          // recovers from a tolerance rejection.
         }
       }
 

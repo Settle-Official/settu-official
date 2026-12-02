@@ -5,6 +5,7 @@ import { alertOfframpEvent } from "@/lib/notify/telegram";
 import { selectTopProviders } from "@/lib/offramp/provider-routing";
 import { PLATFORM_FEE_RATE } from "@/lib/offramp/fiat-conversion";
 import { marketRateFromToleranceError } from "@/lib/offramp/paycrest-order-errors";
+import { capToPaycrestMarket } from "@/lib/offramp/paycrest-rate-cap";
 import {
   isPayableAccountIdentifier,
   normalizeAccountIdentifier,
@@ -124,17 +125,41 @@ export async function POST(request: NextRequest) {
         });
 
         if (selection.providerIds.length > 0) {
+          // Place at the same capped figure the quote showed: a book rate beyond
+          // Paycrest's tolerance of its market rate is rejected outright.
+          let placeableRate = selection.rate;
+          try {
+            const marketRate = await paycrest.getRate(
+              token,
+              String(amount),
+              recipient.currency,
+              { network },
+            );
+            placeableRate = capToPaycrestMarket(selection.rate, marketRate);
+          } catch {
+            // No market rate — place at the book rate; the tolerance-error
+            // retry below still covers a rejection.
+          }
+
           // Never silently pay the user less than they were quoted. Drift beyond
           // the tolerance means the book moved under a stale quote — surface it
           // so the client can re-quote instead of repricing behind their back.
-          if (selection.rate < rate * (1 - RATE_DRIFT_TOLERANCE)) {
+          if (placeableRate < rate * (1 - RATE_DRIFT_TOLERANCE)) {
+            console.warn("[offramp/order] RATE_MOVED (book)", {
+              quotedRate: rate,
+              bookRate: selection.rate,
+              availableRate: placeableRate,
+              amount,
+              currency: recipient.currency,
+              network,
+            });
             return NextResponse.json(
               {
                 code: "RATE_MOVED",
                 error: "Rate moved since the quote was issued",
                 message:
                   "The best available rate has dropped since you were quoted. Please refresh and try again.",
-                details: { quotedRate: rate, availableRate: selection.rate },
+                details: { quotedRate: rate, availableRate: placeableRate },
               },
               { status: 409 },
             );
@@ -142,7 +167,7 @@ export async function POST(request: NextRequest) {
 
           providerIds = selection.providerIds;
           rateSource = "book";
-          finalRate = selection.rate;
+          finalRate = placeableRate;
         }
       } catch {
         // Markets unavailable — fall through with no providerIds, which is
@@ -174,6 +199,14 @@ export async function POST(request: NextRequest) {
       const marketRate = marketRateFromToleranceError(error);
       if (marketRate === null) throw error;
       if (marketRate < rate * (1 - RATE_DRIFT_TOLERANCE)) {
+        console.warn("[offramp/order] RATE_MOVED (tolerance)", {
+          quotedRate: rate,
+          placedRate: finalRate,
+          availableRate: marketRate,
+          amount,
+          currency: recipient.currency,
+          network,
+        });
         return NextResponse.json(
           {
             code: "RATE_MOVED",
