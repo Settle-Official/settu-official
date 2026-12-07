@@ -2,7 +2,11 @@
 // sheet never appears when another AppKit instance owns the modal element,
 // which hung mobile connects forever. Desktop still goes through the kit.
 
-import { createPairing, getSignClient } from "@/lib/wallet/sign-client";
+import {
+  createPairing,
+  getSignClient,
+  watchProposalExpiry,
+} from "@/lib/wallet/sign-client";
 import { openSheet, closeSheet, watchSheetDismissal } from "@/lib/wallet/appkit";
 import { isMobileBrowser } from "@/lib/platform";
 import { wcLog } from "@/lib/wallet/wc-debug";
@@ -38,6 +42,9 @@ export async function connectStellarViaWalletConnect(): Promise<StellarWcSession
 
   // Watch before opening so the close-after-open transition can't be missed.
   const watcher = watchSheetDismissal();
+  // The proposal can lapse while the user is still in their wallet — a
+  // backgrounded tab loses its socket, and the approval then lands on nothing.
+  const expiry = watchProposalExpiry();
   if (uri) await openSheet(uri);
 
   const timeout = new Promise<never>((_resolve, reject) =>
@@ -53,9 +60,17 @@ export async function connectStellarViaWalletConnect(): Promise<StellarWcSession
     (e) => wcLog(`stellar: approval failed: ${(e as Error)?.message ?? e}`),
   );
   watcher.dismissed.catch(() => wcLog("stellar: wallet sheet closed"));
+  // Can fire during the openSheet await above, before the race attaches a
+  // handler; the race keeps its own, this only closes that window.
+  expiry.expired.catch(() => {});
 
   try {
-    const session = await Promise.race([pending, watcher.dismissed, timeout]);
+    const session = await Promise.race([
+      pending,
+      watcher.dismissed,
+      expiry.expired,
+      timeout,
+    ]);
     const account = session.namespaces.stellar?.accounts?.[0];
     if (!account) throw new Error("Wallet did not return a Stellar account");
     // CAIP-10: "stellar:pubnet:G..."
@@ -64,6 +79,7 @@ export async function connectStellarViaWalletConnect(): Promise<StellarWcSession
     // Closes on approval, rejection, dismissal and timeout alike, so the sheet
     // never outlives the attempt that opened it.
     watcher.dispose();
+    expiry.dispose();
     await closeSheet();
   }
 }
