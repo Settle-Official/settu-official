@@ -17,6 +17,7 @@ import {
 import { bridgeUsdcBaseToStellar, BridgeGasError } from "./base-bridge";
 import { notify, alertManualAction } from "@/lib/notify/telegram";
 import { recordLedgerEntry } from "@/lib/ledger/funds-ledger";
+import { deliveryChainOf, isDirectDelivery } from "./delivery-chains";
 
 /**
  * Trigger the bridge for a settled onramp order. Safe to call multiple times
@@ -35,6 +36,30 @@ export async function handleOnrampSettled(
       orderId,
       amount: settledAmount,
       reason: "No Stellar address mapping; cannot auto-bridge.",
+    });
+    return;
+  }
+
+  // Direct-delivery orders were paid straight into the user's own wallet by
+  // Paycrest; there is nothing in the hot wallet for them. Bridging one would
+  // burn USDC belonging to other users' Stellar orders. Every entry point
+  // (webhook, retry-bridge, Telegram /retry) funnels through here, so this
+  // one check covers them all.
+  if (isDirectDelivery(deliveryChainOf(record))) {
+    return;
+  }
+
+  const stellarAddress = record.userStellarAddress;
+  if (!stellarAddress) {
+    await updateOnrampOrder(orderId, {
+      status: "bridge_failed",
+      failureReason: "Stellar order has no destination address",
+    });
+    await alertManualAction({
+      title: "Onramp bridge blocked — no Stellar address",
+      orderId,
+      amount: settledAmount,
+      reason: "Stellar-delivery record carries no userStellarAddress; cannot auto-bridge.",
     });
     return;
   }
@@ -86,7 +111,7 @@ export async function handleOnrampSettled(
 
     const result = await bridgeUsdcBaseToStellar({
       amount,
-      stellarAddress: record.userStellarAddress,
+      stellarAddress,
     });
 
     await updateOnrampOrder(orderId, {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { isMobileBrowser } from "@/lib/platform";
 import { CloseIcon } from "./icons";
 import { NOTICE } from "./NoticeBanner";
+import { ANNOUNCEMENT_CLOSED_EVENT, announcementPending } from "../AnnouncementModal";
 
 // Once per browser session, keyed by the notice text so a new notice shows
 // even to someone who dismissed the previous one.
@@ -25,6 +26,12 @@ export function NoticeModal() {
       if (sessionStorage.getItem(SEEN_KEY) === NOTICE) return;
     } catch {
       // Storage blocked: show it; it just can't be remembered.
+    }
+    // Don't stack on top of the one-time announcement: open once it closes.
+    if (announcementPending()) {
+      const onClosed = () => setOpen(true);
+      window.addEventListener(ANNOUNCEMENT_CLOSED_EVENT, onClosed, { once: true });
+      return () => window.removeEventListener(ANNOUNCEMENT_CLOSED_EVENT, onClosed);
     }
     setOpen(true);
   }, []);

@@ -9,6 +9,9 @@ import { getCctpTransfer } from "@/lib/cctp/cctp-store";
 import { advanceCctpTransfer } from "@/lib/cctp/advance";
 import { markOnrampDelivered } from "@/lib/onramp/mark-delivered";
 import { alertManualAction } from "@/lib/notify/telegram";
+import { PaycrestAdapter } from "@/lib/offramp/adapters/paycrest-adapter";
+import { reconcileDirectOnramp } from "@/lib/onramp/reconcile-direct";
+import { deliveryChainOf, isDirectDelivery } from "@/lib/onramp/delivery-chains";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -17,6 +20,9 @@ const POLL_MS = 3000;
 // Check the CCTP transfer at most this often while bridging. Much slower
 // than the Redis read so we don't hammer Iris/RPCs too eagerly.
 const BRIDGE_CHECK_MS = 15000;
+// Direct orders: how often an open tab asks Paycrest itself, so a missed
+// webhook can't leave the user on "pending" (see reconcile-direct.ts).
+const PAYCREST_CHECK_MS = 15000;
 
 /**
  * Streams onramp order status to the browser. Reads the Redis record (written
@@ -45,14 +51,19 @@ export async function GET(
       let closed = false;
       let lastSerialized = "";
       let lastBridgeCheck = 0;
+      let lastPaycrestCheck = 0;
+      const apiKey = process.env.PAYCREST_API_KEY;
+      const paycrest = apiKey ? new PaycrestAdapter(apiKey) : null;
 
       const send = (record: OnrampRecord) => {
         // Only surface fields the client needs; omit stored PII.
         const payload = {
           id: record.orderId,
           status: record.status,
+          deliveryChain: deliveryChainOf(record),
           bridgeTxHash: record.bridgeTxHash,
           stellarTxHash: record.stellarTxHash,
+          deliveryTxHash: record.deliveryTxHash,
           updatedAt: record.updatedAt,
         };
         controller.enqueue(
@@ -120,6 +131,25 @@ export async function GET(
             } catch {
               // Advance failed this round — retry next interval.
             }
+          }
+
+          if (
+            paycrest &&
+            isDirectDelivery(deliveryChainOf(record)) &&
+            !isTerminal(record.status) &&
+            Date.now() - lastPaycrestCheck > PAYCREST_CHECK_MS
+          ) {
+            lastPaycrestCheck = Date.now();
+            // Idempotent on both sides (delivery is claim-guarded, status
+            // updates never regress), so overlapping reconnected streams
+            // racing here is harmless.
+            await reconcileDirectOnramp(record, {
+              fetchStatus: (id) => paycrest.getOrderStatusV2(id),
+              markDelivered: (id, opts) => markOnrampDelivered(id, opts),
+              updateStatus: async (id, status) => {
+                await updateOnrampOrder(id, { status });
+              },
+            }).catch(() => null);
           }
 
           const latest = (await getOnrampOrder(orderId)) ?? record;

@@ -60,6 +60,7 @@ function fromLocal(tx: Transaction): HistoryRow {
     currency: tx.currency,
     status: tx.status,
     timestamp: tx.timestamp,
+    ...(tx.kind === "onramp" ? { sourceChain: tx.chain ?? "stellar" } : {}),
     bank: tx.beneficiary?.institution,
     accountName: tx.beneficiary?.accountName,
     accountNumber: tx.beneficiary?.accountIdentifier,

@@ -20,6 +20,8 @@ export interface Transaction {
    * amount straight away rather than waiting on the settlement webhook.
    */
   fiatAmount?: string;
+  /** Onramp: the chain the USDC is delivered on. Absent means Stellar. */
+  chain?: string;
   stellarTxHash?: string;
   bridgeStatus?: string;
   payoutOrderId?: string;

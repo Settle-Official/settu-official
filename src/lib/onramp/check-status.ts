@@ -30,6 +30,9 @@ import { getCctpTransfer } from "@/lib/cctp/cctp-store";
 import { advanceCctpTransfer } from "@/lib/cctp/advance";
 import { reviveStuckTransfer } from "@/lib/cctp/revive";
 import { alertManualAction } from "@/lib/notify/telegram";
+import { PaycrestAdapter } from "@/lib/offramp/adapters/paycrest-adapter";
+import { reconcileDirectOnramp } from "./reconcile-direct";
+import { deliveryChainLabel, deliveryChainOf, isDirectDelivery } from "./delivery-chains";
 
 export interface StatusCheckResult {
   message: string;
@@ -48,6 +51,30 @@ export async function checkOnrampStatus(
   const record = await getOnrampOrder(orderId);
   if (!record) {
     return { message: `Order ${orderId} not found.`, level: "warning" };
+  }
+
+  // Direct orders have no bridge: ask Paycrest, which paid the user directly.
+  const chain = deliveryChainOf(record);
+  if (isDirectDelivery(chain)) {
+    const apiKey = process.env.PAYCREST_API_KEY;
+    const applied = apiKey
+      ? await reconcileDirectOnramp(record, {
+          fetchStatus: (id) => new PaycrestAdapter(apiKey).getOrderStatusV2(id),
+          markDelivered: (id, opts) => markOnrampDelivered(id, opts),
+          updateStatus: async (id, status) => {
+            await updateOnrampOrder(id, { status });
+          },
+        })
+      : null;
+    if (applied === "delivered") {
+      // markOnrampDelivered already posted the delivery alert.
+      return { message: "Delivered ✓", level: "success", alreadyAlerted: true };
+    }
+    const now = (await getOnrampOrder(orderId)) ?? record;
+    return {
+      message: `Order ${orderId} (${deliveryChainLabel(chain)}, paid directly by Paycrest) status: ${now.status}`,
+      level: now.status === "delivered" ? "success" : "info",
+    };
   }
 
   if (record.status === "bridging" && record.cctpTransferId) {

@@ -10,6 +10,7 @@ import {
   resetBridgeFailedForRetry,
 } from "./onramp-store";
 import { handleOnrampSettled } from "./handle-settlement";
+import { deliveryChainOf, deliveryChainLabel, isDirectDelivery } from "./delivery-chains";
 
 const NOT_RETRYABLE: ReadonlySet<string> = new Set([
   "bridging",
@@ -30,6 +31,15 @@ export async function retryOnrampBridge(
   const record = await getOnrampOrder(orderId);
   if (!record) {
     return { ok: false, message: `Order ${orderId} not found.` };
+  }
+
+  const chain = deliveryChainOf(record);
+  if (isDirectDelivery(chain)) {
+    return {
+      ok: false,
+      message: `Order ${orderId} is paid directly to the user on ${deliveryChainLabel(chain)} by Paycrest — there is no bridge to retry.`,
+      status: record.status,
+    };
   }
 
   if (NOT_RETRYABLE.has(record.status)) {

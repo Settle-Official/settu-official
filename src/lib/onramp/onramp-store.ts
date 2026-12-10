@@ -10,6 +10,7 @@
 
 import { Redis } from "@upstash/redis";
 import type { OnrampStatus } from "../offramp/types";
+import type { OnrampDeliveryChain } from "./delivery-chains";
 
 const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL!,
@@ -26,7 +27,15 @@ const deliveryRecordedKey = (orderId: string) =>
 
 export interface OnrampRecord {
   orderId: string;
-  userStellarAddress: string;
+  /**
+   * Where USDC is delivered. Absent on records from before multichain onramp,
+   * which are all Stellar — read it through deliveryChainOf(), never directly.
+   */
+  deliveryChain?: OnrampDeliveryChain;
+  /** Stellar orders only: the bridge's destination. */
+  userStellarAddress?: string;
+  /** Direct-delivery orders: the user's wallet on `deliveryChain`. */
+  recipientAddress?: string;
   fiatAmount: string;
   currency: string;
   status: OnrampStatus;
@@ -35,9 +44,12 @@ export interface OnrampRecord {
   refundAccountIdentifier?: string;
   refundAccountName?: string;
   rate?: number;
-  baseUsdcAmount?: string; // amount that landed in the hot wallet
+  // USDC Paycrest settled: into the hot wallet (Stellar) or the user's own
+  // wallet (direct). The webhook writes it from every event's `amount`.
+  baseUsdcAmount?: string;
   bridgeTxHash?: string; // Base-side CCTP burn tx
   stellarTxHash?: string; // Stellar delivery tx (if known)
+  deliveryTxHash?: string; // direct orders: Paycrest's settlement tx on deliveryChain
   cctpTransferId?: string; // links to the CctpTransferRecord driving delivery
   failureReason?: string;
   bridgeStartedAt?: number; // when the Base→Stellar bridge was broadcast

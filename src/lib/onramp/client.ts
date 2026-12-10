@@ -1,11 +1,17 @@
 import type { OnrampProviderAccount } from "@/lib/offramp/types";
 import { TransactionStorage } from "@/lib/transaction-storage";
 import type { OnrampKycInput } from "@/lib/onramp/kyc";
+import type { OnrampDeliveryChain } from "@/lib/onramp/delivery-chains";
 
 export interface CreateOnrampOrderInput {
   fiatAmount: string;
   currency: string;
-  userStellarAddress: string;
+  /** Where the USDC lands. Defaults to Stellar (the only option before multichain). */
+  deliveryChain?: OnrampDeliveryChain;
+  /** The wallet on `deliveryChain`. */
+  recipientAddress?: string;
+  /** Older name for `recipientAddress` on a Stellar order; still sent by Agent Mode. */
+  userStellarAddress?: string;
   refundAccount: {
     institution: string;
     accountIdentifier: string;
@@ -49,10 +55,12 @@ export async function createOnrampOrder(
   input: CreateOnrampOrderInput,
   meta: { initiator: "form" | "agent" } = { initiator: "form" },
 ): Promise<CreateOnrampOrderResult> {
+  const deliveryChain = input.deliveryChain ?? "stellar";
+  const recipientAddress = input.recipientAddress ?? input.userStellarAddress ?? "";
   const res = await fetch("/api/onramp/order", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, deliveryChain, recipientAddress }),
   });
   const payload = await res.json();
   if (!res.ok) {
@@ -73,10 +81,11 @@ export async function createOnrampOrder(
   TransactionStorage.save({
     id: TransactionStorage.generateId(),
     timestamp: Date.now(),
-    userAddress: input.userStellarAddress,
+    userAddress: recipientAddress,
     amount: usdc,
     currency: input.currency,
     kind: "onramp",
+    chain: deliveryChain,
     initiator: meta.initiator,
     fiatAmount: input.fiatAmount,
     payoutOrderId: result.id,
