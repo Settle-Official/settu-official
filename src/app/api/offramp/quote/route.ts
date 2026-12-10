@@ -9,6 +9,7 @@ import {
   validateCurrency,
 } from "@/lib/offramp/utils/validation";
 import { selectTopProviders } from "@/lib/offramp/provider-routing";
+import { blockedProviderIds, isProviderBlocked } from "@/lib/offramp/provider-blocklist";
 import { capToPaycrestMarket } from "@/lib/offramp/paycrest-rate-cap";
 import {
   MIN_USDC_AMOUNT,
@@ -33,7 +34,9 @@ function intToFloat(amountInt: bigint, decimals: number): string {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { amount, token, currency, network, provider_id } = body;
+    const { amount, token, currency, network } = body;
+    // A blocked provider is never quoted for, even if the client asks for it.
+    const provider_id = isProviderBlocked(body?.provider_id) ? undefined : body?.provider_id;
     // "fiat" means `amount` is the figure the recipient should be credited, and
     // the USDC to burn is derived from it.
     const amountIn =
@@ -115,6 +118,7 @@ export async function POST(request: NextRequest) {
         if (book.length === 0) return 0;
         const afterBridge = usdcPreBridge * (1 - (bridgeBps || 0) / 10_000);
         return selectTopProviders(book, {
+          excludeProviderIds: blockedProviderIds(),
           // Bands match what the provider fills, after Paycrest's fees.
           amount: providerFillAmount(afterBridge),
           side: "sell",
@@ -211,6 +215,7 @@ export async function POST(request: NextRequest) {
 
       if (book.length > 0) {
         const selection = selectTopProviders(book, {
+          excludeProviderIds: blockedProviderIds(),
           amount: fillAmount,
           side: "sell",
           fiat: fiatCode,
