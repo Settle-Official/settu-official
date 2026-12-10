@@ -3,7 +3,7 @@ import { PaycrestAdapter } from "@/lib/offramp/adapters/paycrest-adapter";
 import { setOrderMeta } from "@/lib/offramp/order-meta-store";
 import { alertOfframpEvent } from "@/lib/notify/telegram";
 import { selectTopProviders } from "@/lib/offramp/provider-routing";
-import { PLATFORM_FEE_RATE } from "@/lib/offramp/fiat-conversion";
+import { PLATFORM_FEE_RATE, providerFillAmount } from "@/lib/offramp/fiat-conversion";
 import { marketRateFromToleranceError } from "@/lib/offramp/paycrest-order-errors";
 import { capToPaycrestMarket } from "@/lib/offramp/paycrest-rate-cap";
 import {
@@ -116,8 +116,11 @@ export async function POST(request: NextRequest) {
           token,
           network,
         });
+        // Bands and the market rate are keyed on what the provider fills —
+        // the order amount after Paycrest's fees — not on what we send.
+        const fillAmount = providerFillAmount(amount);
         const selection = selectTopProviders(book, {
-          amount,
+          amount: fillAmount,
           side: "sell",
           fiat: recipient.currency,
           token,
@@ -131,7 +134,7 @@ export async function POST(request: NextRequest) {
           try {
             const marketRate = await paycrest.getRate(
               token,
-              String(amount),
+              String(fillAmount),
               recipient.currency,
               { network },
             );
