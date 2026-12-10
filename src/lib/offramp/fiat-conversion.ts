@@ -58,6 +58,26 @@ function isPositiveFinite(n: unknown): n is number {
   return typeof n === "number" && Number.isFinite(n) && n > 0;
 }
 
+/**
+ * The USDC a Paycrest provider actually has to fill for an order of `usdc`.
+ *
+ * Paycrest takes its fees (our 0.3% sender fee, which includes its 0.02 USDC
+ * network fee) *before* the order reaches a provider, so the provider fills
+ * `usdc / 1.003`, rounded to 4dp. Confirmed on two live orders: 10 USDC paid →
+ * `amount` 9.9701 (senderFee 0.0099 + transactionFee 0.02), and 100 → 99.7009
+ * (0.2791 + 0.02).
+ *
+ * Provider bands and Paycrest's market rate are both keyed on this figure,
+ * not on what the user sent. Pricing on the gross amount put 10 USDC in the
+ * "10+" band (₦1,485.11 on 10 Dec 2026) while the provider was filling 9.97,
+ * where the best offer was ₦1,485.10 — no provider matched, and Paycrest
+ * refunded the order. Round amounts sit right on band edges, so they hit it most.
+ */
+export function providerFillAmount(usdc: number): number {
+  if (!isPositiveFinite(usdc)) return 0;
+  return Math.round((usdc / (1 + PLATFORM_FEE_RATE)) * 10_000) / 10_000;
+}
+
 /** Fraction of the burn amount that survives the CCTP bridge. */
 function bridgeSurvivalFactor(bridgeBps: number): number {
   if (!Number.isFinite(bridgeBps) || bridgeBps <= 0) return 1;
