@@ -8,6 +8,8 @@ import { TrustSection } from "./TrustSection";
 import { Faq } from "./Faq";
 import { Footer } from "./Footer";
 import { LandingScale } from "./LandingScale";
+import { SeasonalBackdrop } from "@/components/seasonal/SeasonalBackdrop";
+import { isFestive } from "@/lib/season";
 import "./landing.css";
 import { AnnouncementModal } from "@/components/AnnouncementModal";
 
@@ -35,21 +37,35 @@ const inter = Inter({
 // enough to draw a visible seam at each section boundary — most obviously
 // across the hero's horizon glow, where it cut straight through the arc.
 export function LandingPage() {
+  const festive = isFestive();
+
   return (
-    <main
-      id="landing-root"
-      className={`${fraunces.variable} ${sora.variable} ${inter.variable} min-h-screen bg-[#121212] text-white font-[family-name:var(--font-sora)]`}
-    >
-      <LandingScale targetId="landing-root" />
-      <Nav />
-      <Hero />
-      <StatsStrip />
-      <MarketsTicker />
-      <HowItWorks />
-      <TrustSection />
-      <Faq />
-      <Footer />
-      <AnnouncementModal />
-    </main>
+    <>
+      {/* The page ground, lifted off <main> so the scene can sit between the
+          two. Fixed so it covers the viewport whatever the content height. */}
+      <div className="fixed inset-0 -z-10 bg-[#121212]" aria-hidden />
+
+      {/* Deliberately OUTSIDE #landing-root: LandingScale sets `zoom` on that
+          element between 720px and the design width, and zoom scales lengths
+          for everything inside it — a fixed inset-0 child would then cover
+          only `zoom` of the viewport instead of all of it. */}
+      {festive && <SeasonalBackdrop />}
+
+      <main
+        id="landing-root"
+        className={`${fraunces.variable} ${sora.variable} ${inter.variable} relative z-[1] min-h-screen text-white font-[family-name:var(--font-sora)]`}
+      >
+        <LandingScale targetId="landing-root" />
+        <Nav />
+        <Hero />
+        <StatsStrip />
+        <MarketsTicker />
+        <HowItWorks />
+        <TrustSection />
+        <Faq />
+        <Footer />
+        <AnnouncementModal />
+      </main>
+    </>
   );
 }
