@@ -9,6 +9,7 @@ import { Faq } from "./Faq";
 import { Footer } from "./Footer";
 import { LandingScale } from "./LandingScale";
 import "./landing.css";
+import { AnnouncementModal } from "@/components/AnnouncementModal";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -48,6 +49,7 @@ export function LandingPage() {
       <TrustSection />
       <Faq />
       <Footer />
+      <AnnouncementModal />
     </main>
   );
 }

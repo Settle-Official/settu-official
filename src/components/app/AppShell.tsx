@@ -18,6 +18,7 @@ import { SettuLogo } from "@/components/brand/SettuLogo";
 import { SettuMark } from "@/components/brand/SettuMark";
 import { NoticeBanner } from "./NoticeBanner";
 import { NoticeModal } from "./NoticeModal";
+import { AnnouncementModal } from "../AnnouncementModal";
 import {
   ArrowLeftIcon,
   BellIcon,
@@ -328,6 +329,8 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
         <NoticeBanner />
         {/* The same notice as a popup on phones and tablets, once per visit. */}
         <NoticeModal />
+        {/* One-time product announcement; shared "seen" with the landing page. */}
+        <AnnouncementModal />
 
         {/* Agent Mode is a full-bleed chat surface with no card behind it
             (per its own design), unlike every other screen's translucent
