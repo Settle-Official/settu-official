@@ -15,6 +15,7 @@ import {
   fiatToUsdc,
   minFiatFor,
   senderFeeFor,
+  providerFillAmount,
   solveUsdcForFiat,
   usdcToFiat,
 } from "@/lib/offramp/fiat-conversion";
@@ -114,7 +115,8 @@ export async function POST(request: NextRequest) {
         if (book.length === 0) return 0;
         const afterBridge = usdcPreBridge * (1 - (bridgeBps || 0) / 10_000);
         return selectTopProviders(book, {
-          amount: afterBridge,
+          // Bands match what the provider fills, after Paycrest's fees.
+          amount: providerFillAmount(afterBridge),
           side: "sell",
           fiat: fiatCode,
           token,
@@ -195,6 +197,9 @@ export async function POST(request: NextRequest) {
         );
       }
       const receiveAmount = amountAfterBridge.toFixed(6); // Base USDC, 6 decimals
+      // What a provider fills once Paycrest's fees are off — bands and the
+      // market rate are keyed on this, not on what arrives.
+      const fillAmount = providerFillAmount(amountAfterBridge);
 
       // Price off the market book so the quoted rate belongs to a provider we
       // would actually route to, and surface the queue we would use. The order
@@ -206,7 +211,7 @@ export async function POST(request: NextRequest) {
 
       if (book.length > 0) {
         const selection = selectTopProviders(book, {
-          amount: Number.parseFloat(receiveAmount),
+          amount: fillAmount,
           side: "sell",
           fiat: fiatCode,
           token,
@@ -223,7 +228,7 @@ export async function POST(request: NextRequest) {
       // Quote what an order can actually be placed at, not the book's figure.
       if (rate !== undefined) {
         try {
-          const marketRate = await paycrest.getRate(token, receiveAmount, fiatCode, {
+          const marketRate = await paycrest.getRate(token, String(fillAmount), fiatCode, {
             network: resolvedNetwork,
           });
           rate = capToPaycrestMarket(rate, marketRate);
@@ -235,7 +240,7 @@ export async function POST(request: NextRequest) {
 
       if (rate === undefined) {
         rateSource = "rates";
-        rate = await paycrest.getRate(token, receiveAmount, fiatCode, {
+        rate = await paycrest.getRate(token, String(fillAmount), fiatCode, {
           network: resolvedNetwork,
           providerId: provider_id,
         });

@@ -233,3 +233,37 @@ test("solve returns empty when the book quotes nothing at all", () => {
     { usdc: 0, rate: 0, iterations: 0, converged: false },
   );
 });
+
+// --- providerFillAmount ------------------------------------------------------
+import { providerFillAmount } from "./fiat-conversion";
+import { selectTopProviders } from "./provider-routing";
+
+test("providerFillAmount matches what Paycrest actually handed providers", () => {
+  // Live orders, 1 and 10 Dec 2026: amountPaid → data.amount.
+  assert.equal(providerFillAmount(10), 9.9701);
+  assert.equal(providerFillAmount(100), 99.7009);
+  assert.equal(providerFillAmount(0), 0);
+  assert.equal(providerFillAmount(Number.NaN), 0);
+});
+
+test("a round 10 USDC order is priced in the band the provider will actually fill", () => {
+  // The NGN/Base book at 10:54 UTC on 10 Dec 2026 (trimmed to the edge that matters).
+  const offer = (providerId: string, rate: string, min: string, max: string) => ({
+    providerId, side: "sell", token: "USDC", fiat: "NGN", network: "base", rate, rateType: "floating",
+    min, max, balance: "50000000", balanceCurrency: "NGN", balanceUsd: "33000", settled: 500, successPercent: "98",
+  });
+  const book = [
+    offer("YyPrHKaI", "1485.11", "10", "29.99"),
+    offer("HECFtPpW", "1485.1", "0.1", "5000"),
+    offer("etoMCRIY", "1475.1", "0.5", "9.99"),
+  ];
+  const q = { side: "sell", fiat: "NGN", token: "USDC", network: "base" } as const;
+  // Old behaviour: priced at 10 → a band no one can fill at 9.9701.
+  const gross = selectTopProviders(book as never, { ...q, amount: 10 });
+  assert.equal(gross.rate, 1485.11);
+  // Fixed: priced at the fill amount → a provider that can take it.
+  const fill = selectTopProviders(book as never, { ...q, amount: providerFillAmount(10) });
+  assert.equal(fill.rate, 1485.1);
+  assert.ok(fill.providerIds.includes("HECFtPpW"));
+  assert.ok(!fill.providerIds.includes("YyPrHKaI"));
+});
