@@ -22,6 +22,8 @@ export interface SelectTopProvidersOptions {
   network: string;
   limit?: number;
   minSuccessPercent?: number;
+  /** Provider IDs never to select (see provider-blocklist.ts). */
+  excludeProviderIds?: readonly string[];
 }
 
 /** Parse a Paycrest numeric string, rejecting anything non-finite. */
@@ -55,6 +57,7 @@ function qualifyingRate(
   // corridors interleaved in a single book.
   if (
     !offer?.providerId ||
+    opts.excludeProviderIds?.includes(offer.providerId) ||
     !sameText(offer.side, opts.side) ||
     !sameText(offer.fiat, opts.fiat) ||
     !sameText(offer.token, opts.token) ||

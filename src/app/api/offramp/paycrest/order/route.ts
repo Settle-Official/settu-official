@@ -3,6 +3,7 @@ import { PaycrestAdapter } from "@/lib/offramp/adapters/paycrest-adapter";
 import { setOrderMeta } from "@/lib/offramp/order-meta-store";
 import { alertOfframpEvent } from "@/lib/notify/telegram";
 import { selectTopProviders } from "@/lib/offramp/provider-routing";
+import { blockedProviderIds, isProviderBlocked } from "@/lib/offramp/provider-blocklist";
 import { PLATFORM_FEE_RATE, providerFillAmount } from "@/lib/offramp/fiat-conversion";
 import { marketRateFromToleranceError } from "@/lib/offramp/paycrest-order-errors";
 import { capToPaycrestMarket } from "@/lib/offramp/paycrest-rate-cap";
@@ -42,6 +43,8 @@ export async function POST(request: NextRequest) {
     const providerId = body?.recipient?.providerId
       ? String(body.recipient.providerId).trim()
       : "";
+    // A pinned provider that's on the blocklist is ignored: route from the book instead.
+    const pinnedProviderBlocked = isProviderBlocked(providerId);
 
     const recipient = {
       institution: String(body?.recipient?.institution || "").trim(),
@@ -104,11 +107,11 @@ export async function POST(request: NextRequest) {
     // prices the bridge-quote's receiveAmount, while this route is handed an
     // amount derived from a *second* bridge quote. Tier bands are exact, so a
     // drifted amount can qualify for a different band than the quote saw.
-    let providerIds: string[] = providerId ? [providerId] : [];
+    let providerIds: string[] = providerId && !pinnedProviderBlocked ? [providerId] : [];
     let rateSource: "book" | "client" = "client";
     let finalRate = rate;
 
-    if (!providerId) {
+    if (!providerId || pinnedProviderBlocked) {
       try {
         const book = await paycrest.getMarketBook({
           side: "sell",
@@ -120,6 +123,7 @@ export async function POST(request: NextRequest) {
         // the order amount after Paycrest's fees — not on what we send.
         const fillAmount = providerFillAmount(amount);
         const selection = selectTopProviders(book, {
+          excludeProviderIds: blockedProviderIds(),
           amount: fillAmount,
           side: "sell",
           fiat: recipient.currency,

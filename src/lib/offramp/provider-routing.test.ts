@@ -268,3 +268,39 @@ test("a non-positive amount selects nothing", () => {
     );
   }
 });
+
+// --- provider blocklist ------------------------------------------------------
+import { blockedProviderIds, isProviderBlocked } from "./provider-blocklist";
+
+test("a blocked provider is never selected, even with the best rate", () => {
+  // 10 Dec 2026: WYjUQLBk topped the ~100 USDC band and kept stranding orders.
+  const book = [
+    offer("WYjUQLBk", "1484.96", "99.01", "999.99", "3000000", "98.28"),
+    offer("YyPrHKaI", "1483.47", "30", "99.99", "3000000", "99.27"),
+    offer("etoMCRIY", "1481.61", "10", "99.99", "20000000", "92.67"),
+  ];
+  const open = selectTopProviders(book, { ...BASE_OPTS, amount: 99.7009 });
+  assert.equal(open.providerIds[0], "WYjUQLBk");
+
+  const blocked = selectTopProviders(book, { ...BASE_OPTS, amount: 99.7009, excludeProviderIds: ["WYjUQLBk"] });
+  assert.ok(!blocked.providerIds.includes("WYjUQLBk"));
+  assert.equal(blocked.providerIds[0], "YyPrHKaI");
+  assert.equal(blocked.rate, 1483.47);
+});
+
+test("blocklist env: comma-separated exact IDs, whitespace ignored, empty means none", () => {
+  const before = process.env.PAYCREST_BLOCKED_PROVIDER_IDS;
+  try {
+    process.env.PAYCREST_BLOCKED_PROVIDER_IDS = " WYjUQLBk , ,abc123 ";
+    assert.deepEqual(blockedProviderIds(), ["WYjUQLBk", "abc123"]);
+    assert.equal(isProviderBlocked("WYjUQLBk"), true);
+    assert.equal(isProviderBlocked("wyjuqlbk"), false); // IDs are case-sensitive
+    assert.equal(isProviderBlocked(""), false);
+    delete process.env.PAYCREST_BLOCKED_PROVIDER_IDS;
+    assert.deepEqual(blockedProviderIds(), []);
+    assert.equal(isProviderBlocked("WYjUQLBk"), false);
+  } finally {
+    if (before === undefined) delete process.env.PAYCREST_BLOCKED_PROVIDER_IDS;
+    else process.env.PAYCREST_BLOCKED_PROVIDER_IDS = before;
+  }
+});
