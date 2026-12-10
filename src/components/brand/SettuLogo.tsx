@@ -14,6 +14,33 @@ export interface SettuLogoProps {
    * under 2:1 against white. The $ mark is unchanged in both.
    */
   readonly variant?: "dark" | "light";
+  /** Seasonal hat on the $ mark. Callers decide; see src/lib/season.ts. */
+  readonly festive?: boolean;
+}
+
+/**
+ * A santa hat worn by the $ mark.
+ *
+ * Drawn in the lockup's own viewBox so it scales with the logo and needs no
+ * sizing of its own. That viewBox is "63 96 523 133" and the mark starts at
+ * y=96 — its top edge IS the top of the frame — so anything drawn above the
+ * mark is clipped away. The hat therefore sits *over* the mark's upper-left
+ * shoulder rather than floating above it, tilted so it reads as worn.
+ */
+function SantaHat() {
+  return (
+    <g transform="rotate(-14 100 120)" aria-hidden>
+      {/* Cone, drooping to the right. */}
+      <path
+        d="M72 130 C78 106, 104 98, 119 108 C125 112, 128 120, 130 129 Z"
+        fill="#c0392f"
+      />
+      {/* Brim: one rounded band across the base. */}
+      <rect x="67" y="125" width="68" height="13" rx="6.5" fill="#fdfdfd" />
+      {/* Bobble at the drooping tip. */}
+      <circle cx="122" cy="106" r="8.5" fill="#fdfdfd" />
+    </g>
+  );
 }
 
 // Same gradient directions as the silver/gold, re-coloured for a light ground.
@@ -32,6 +59,7 @@ export function SettuLogo({
   className = "h-7 w-auto",
   decorative = false,
   variant = "dark",
+  festive = false,
 }: SettuLogoProps) {
   const prefix = useLogoPrefix();
   const letterGradients =
@@ -52,6 +80,7 @@ export function SettuLogo({
         <Shapes shapes={MARK.shapes} prefix={prefix} />
       </g>
       <Shapes shapes={LETTERS.shapes} prefix={prefix} />
+      {festive && <SantaHat />}
     </svg>
   );
 }

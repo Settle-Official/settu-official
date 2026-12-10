@@ -811,3 +811,57 @@ button {
 .liquid-glass.is-subtle::after {
   opacity: 0.35;
 }
+
+/* Seasonal snow — see src/components/seasonal/Snowfall.tsx.
+   Only transform and opacity animate, so this stays on the compositor and
+   never touches layout. */
+.snowfall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.snowflake {
+  position: absolute;
+  top: -5vh;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  90% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(var(--drift, 0), 105vh, 0);
+    opacity: 0;
+  }
+}
+
+/* Phones carry most of this app's traffic and the least headroom, and the
+   flakes are barely legible at that width anyway. */
+@media (max-width: 720px) {
+  .snowfall {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall {
+    display: none;
+  }
+}

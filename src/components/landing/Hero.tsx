@@ -3,6 +3,9 @@ import { HeroBeams } from "./HeroBeams";
 import { HeroCoins } from "./HeroCoins";
 import { HeroDots } from "./HeroDots";
 import { HorizonGlow } from "./HorizonGlow";
+import { Snowfall } from "@/components/seasonal/Snowfall";
+import { WinterScene } from "@/components/seasonal/WinterScene";
+import { isFestive } from "@/lib/season";
 
 export function Hero() {
   // Clip horizontally only (the grid asset overflows to the right) and stack
@@ -10,6 +13,8 @@ export function Hero() {
   // edge without being cut or painted over. `flow-root` keeps the nav's top
   // margin inside the section (overflow: clip doesn't stop it collapsing
   // through, which would open a dark band above the light rays).
+  const festive = isFestive();
+
   return (
     <section className="relative z-[1] flow-root overflow-x-clip">
       {/* Background layers — full-bleed from the true page top, behind the
@@ -31,6 +36,15 @@ export function Hero() {
             over the whole hero. */}
         <HeroBeams className="absolute right-0 top-0 max-[720px]:origin-top-right max-[720px]:scale-[0.6] max-[720px]:opacity-80" />
         <HeroDots className="absolute right-[40px] top-[47px] max-[720px]:right-[10px] max-[720px]:top-[20px] max-[720px]:origin-top-right max-[720px]:scale-[0.7]" />
+        {/* Seasonal, and only on the landing page: the scene belongs where
+            people arrive, not behind a form someone is moving money through.
+            Hidden on phones and under reduced motion; see globals.css. */}
+        {festive && (
+          <>
+            <WinterScene className="absolute bottom-0 left-0 h-[260px] w-full max-[720px]:hidden" />
+            <Snowfall />
+          </>
+        )}
       </div>
 
       {/* The nav's place: the nav itself is fixed and rendered by

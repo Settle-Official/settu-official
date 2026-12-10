@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useStellarWallet } from "@/hooks/useStellarWallet";
 import { SettuLogo } from "@/components/brand/SettuLogo";
+import { isFestive } from "@/lib/season";
 
 const NAV_LINKS = [
   { label: "How it works", href: "#how-it-works" },
@@ -58,7 +59,7 @@ export function Nav() {
           centre links sit on the true centre. At 25px tall the lockup is
           98px wide, which fits with the padding. */}
       <div className="flex w-[120px] items-center p-[10px]">
-        <SettuLogo className="h-[25px] w-auto" />
+        <SettuLogo className="h-[25px] w-auto" festive={isFestive()} />
       </div>
       <div className="flex items-center gap-[50px] max-[720px]:hidden">
         {NAV_LINKS.map((link) => (
