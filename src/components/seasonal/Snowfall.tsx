@@ -8,29 +8,46 @@
 // Hidden entirely under prefers-reduced-motion and on small screens — see
 // .snowfall in globals.css.
 
-/** Spread, size, speed and delay, hand-set so the fall never looks banded. */
-const FLAKES: ReadonlyArray<{
+/**
+ * Spread, size, speed, delay and sideways drift per flake.
+ *
+ * Generated rather than hand-written at this count, but from a fixed seed, so
+ * the pattern is identical on the server and the client — a Math.random() here
+ * would mismatch on hydration. The irregular multipliers keep flakes off a
+ * visible grid and stop them pulsing in unison.
+ */
+const FLAKE_COUNT = 48;
+
+interface Flake {
   left: number;
   size: number;
   duration: number;
   delay: number;
   drift: number;
-}> = [
-  { left: 4, size: 6, duration: 14, delay: 0, drift: 18 },
-  { left: 11, size: 3, duration: 19, delay: 5, drift: -12 },
-  { left: 18, size: 5, duration: 16, delay: 9, drift: 24 },
-  { left: 26, size: 2, duration: 22, delay: 2, drift: -8 },
-  { left: 33, size: 7, duration: 13, delay: 11, drift: 14 },
-  { left: 41, size: 4, duration: 18, delay: 6, drift: -20 },
-  { left: 48, size: 3, duration: 21, delay: 14, drift: 10 },
-  { left: 56, size: 6, duration: 15, delay: 3, drift: -16 },
-  { left: 63, size: 2, duration: 23, delay: 8, drift: 22 },
-  { left: 71, size: 5, duration: 17, delay: 12, drift: -10 },
-  { left: 78, size: 3, duration: 20, delay: 1, drift: 16 },
-  { left: 85, size: 7, duration: 14, delay: 16, drift: -22 },
-  { left: 92, size: 4, duration: 19, delay: 7, drift: 12 },
-  { left: 97, size: 5, duration: 16, delay: 13, drift: -14 },
-];
+}
+
+// Deterministic: a fractional-part hash, not a PRNG with hidden state.
+function spread(index: number, salt: number): number {
+  return ((index + 1) * salt) % 1;
+}
+
+const FLAKES: ReadonlyArray<Flake> = Array.from(
+  { length: FLAKE_COUNT },
+  (_unused, index) => {
+    const a = spread(index, 0.6180339887);
+    const b = spread(index, 0.7548776662);
+    const c = spread(index, 0.4142135624);
+    return {
+      // Nudged off an even split so columns don't line up.
+      left: ((index * 100) / FLAKE_COUNT + a * 2.1) % 100,
+      size: 2 + Math.round(b * 5),
+      duration: 13 + Math.round(a * 12),
+      // Negative delays start mid-fall, so the screen is never empty at load.
+      delay: Math.round(c * 24),
+      drift: Math.round((b - 0.5) * 48),
+    };
+  },
+);
 
 export function Snowfall({ className = "" }: { readonly className?: string }) {
   return (

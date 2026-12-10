@@ -6,7 +6,7 @@ export function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="relative flex flex-col items-center gap-[125px] overflow-hidden bg-[#121212] p-[100px] max-[720px]:gap-[40px] max-[720px]:p-[20px]"
+      className="relative flex flex-col items-center gap-[125px] overflow-hidden bg-[#121212]/80 backdrop-blur-[2px] p-[100px] max-[720px]:gap-[40px] max-[720px]:p-[20px]"
     >
       {/* Lifted above the card row so the row's glow, which reaches up
           behind this heading, stays underneath the text. */}
