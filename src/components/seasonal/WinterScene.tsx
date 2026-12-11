@@ -7,6 +7,57 @@
 // Static — the snow above carries the movement, and a second animating layer
 // would be the thing that costs frames.
 
+/**
+ * A garland draped across a tier, with bulbs hanging along it.
+ *
+ * The strings are what the reference has and isolated dots do not: the sag
+ * is what makes them read as draped rather than painted on.
+ */
+function Garland({
+  y,
+  half,
+  startDelay,
+}: {
+  readonly y: number;
+  readonly half: number;
+  readonly startDelay: number;
+}) {
+  const sag = half * 0.22;
+  const bulbs = 5;
+  return (
+    <g>
+      <path
+        d={`M${-half} ${y} Q0 ${y + sag * 2} ${half} ${y}`}
+        fill="none"
+        stroke="#e8d9b0"
+        strokeWidth="1.1"
+        opacity="0.45"
+      />
+      {Array.from({ length: bulbs }, (_unused, i) => {
+        const t = (i + 1) / (bulbs + 1);
+        // Point on the quadratic, so each bulb hangs on the wire itself.
+        const x = -half + 2 * half * t;
+        const by = y + 2 * sag * 2 * t * (1 - t);
+        return (
+          <circle
+            key={i}
+            className="tree-bulb"
+            cx={x}
+            cy={by + 2.6}
+            r="2.6"
+            fill={BULB_COLOURS[i % BULB_COLOURS.length]}
+            style={{ animationDelay: `${startDelay + i * 0.37}s` }}
+          />
+        );
+      })}
+    </g>
+  );
+}
+
+// Gold and cream from the brand, with the hat's red so cap, bow and bulb all
+// read as one scene. Deliberately not the reference's full rainbow.
+const BULB_COLOURS = ["#f4e1ad", "#c0392f", "#e8d9b0", "#c0392f", "#f4e1ad"];
+
 /** One scalloped snow band: the rounded bough shape, not a flat triangle. */
 function Bough({
   y,
@@ -58,29 +109,30 @@ export function WinterScene({ className = "" }: { readonly className?: string })
       <g transform="translate(200 108)">
         <rect x="-7" y="150" width="14" height="26" rx="3" fill="#4a3a22" />
 
-        {/* Four tiers: gold body, scalloped snow sitting on each. */}
+        {/* Three tiers: gold body, a garland draped on each, scalloped snow
+            sitting over the top. Order matters — snow drawn after the garland
+            is what makes the wire disappear under the bough. */}
         <path d="M0 8 L34 54 L-34 54 Z" fill="#c9a962" opacity="0.46" />
+        <Garland y={38} half={26} startDelay={0} />
         <Bough y={54} half={34} fill="#ffffff" opacity={0.58} />
+
         <path d="M0 40 L50 96 L-50 96 Z" fill="#c9a962" opacity="0.4" />
+        <Garland y={78} half={40} startDelay={1.1} />
         <Bough y={96} half={50} fill="#ffffff" opacity={0.52} />
+
         <path d="M0 78 L64 136 L-64 136 Z" fill="#c9a962" opacity="0.34" />
+        <Garland y={116} half={53} startDelay={2.3} />
         <Bough y={136} half={64} fill="#ffffff" opacity={0.46} />
 
-        {/* Star — large enough to read at the scene's rendered size, which
-            the previous 28px-wide one was not. */}
+        {/* Star, over a soft halo — the reference's glow is most of what
+            makes it read as lit rather than as a gold shape. */}
+        <circle className="tree-glow" cx="0" cy="-6" r="26" fill="#f4e1ad" opacity="0.14" />
         <path
+          className="tree-star"
           d="M0 -30 L7 -9 L29 -9 L11 4 L18 25 L0 12 L-18 25 L-11 4 L-29 -9 L-7 -9 Z"
           fill="#f4e1ad"
         />
         <circle cx="0" cy="-4" r="4" fill="#fff6dc" opacity="0.9" />
-
-        {/* Baubles, alternating gold and the hat's red. */}
-        <circle cx="-16" cy="44" r="3.2" fill="#f4e1ad" />
-        <circle cx="19" cy="40" r="3.2" fill="#c0392f" />
-        <circle cx="-30" cy="86" r="3.2" fill="#c0392f" />
-        <circle cx="33" cy="80" r="3.2" fill="#f4e1ad" />
-        <circle cx="-44" cy="126" r="3.2" fill="#f4e1ad" />
-        <circle cx="46" cy="122" r="3.2" fill="#c0392f" />
 
         {/* Presents at the foot, as in the reference. */}
         <rect x="-54" y="160" width="30" height="20" rx="3" fill="#2f4f66" />

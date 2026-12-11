@@ -865,3 +865,41 @@ button {
     display: none;
   }
 }
+
+/* Tree lights — see src/components/seasonal/WinterScene.tsx.
+   Opacity only, so this stays as cheap as the snow. Each bulb carries its
+   own delay inline, which is what keeps them from blinking in unison. */
+.tree-bulb {
+  animation: tree-twinkle 3.4s ease-in-out infinite;
+}
+
+.tree-glow {
+  animation: tree-halo 4.6s ease-in-out infinite;
+}
+
+@keyframes tree-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes tree-halo {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  50% {
+    opacity: 0.26;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-bulb,
+  .tree-glow {
+    animation: none;
+  }
+}
