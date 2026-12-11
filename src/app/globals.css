@@ -870,17 +870,18 @@ button {
    Opacity only, so this stays as cheap as the snow. Each bulb carries its
    own delay inline, which is what keeps them from blinking in unison. */
 .tree-bulb {
-  animation: tree-twinkle 3.4s ease-in-out infinite;
+  animation: tree-twinkle 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 3px currentColor);
 }
 
 .tree-glow {
-  animation: tree-halo 4.6s ease-in-out infinite;
+  animation: tree-halo 2.4s ease-in-out infinite;
 }
 
 @keyframes tree-twinkle {
   0%,
   100% {
-    opacity: 0.35;
+    opacity: 0.55;
   }
   50% {
     opacity: 1;

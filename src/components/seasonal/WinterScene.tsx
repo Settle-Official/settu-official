@@ -4,8 +4,9 @@
 // app's own near-black tones and the tree is picked out in gold, so it reads
 // as the same brand wearing a hat rather than a different site.
 //
-// Static — the snow above carries the movement, and a second animating layer
-// would be the thing that costs frames.
+// Static apart from the lights, which animate opacity only — see .tree-bulb
+// in globals.css. Anything that moved geometry here would be the thing that
+// costs frames.
 
 /**
  * A garland draped across a tier, with bulbs hanging along it.
@@ -44,9 +45,14 @@ function Garland({
             className="tree-bulb"
             cx={x}
             cy={by + 2.6}
-            r="2.6"
-            fill={BULB_COLOURS[i % BULB_COLOURS.length]}
-            style={{ animationDelay: `${startDelay + i * 0.37}s` }}
+            r="3.2"
+            // fill and color are both set so the CSS drop-shadow glow, which
+            // resolves currentColor, matches the bulb instead of inheriting.
+            fill="currentColor"
+            style={{
+              color: BULB_COLOURS[i % BULB_COLOURS.length],
+              animationDelay: `${startDelay + i * 0.37}s`,
+            }}
           />
         );
       })}
@@ -83,8 +89,14 @@ function Bough({
 
 export function WinterScene({ className = "" }: { readonly className?: string }) {
   return (
+    // `slice` scales to COVER the box and crops the overflow, and `YMax`
+    // anchors the bottom — so the TOP is what gets cut, by more the wider the
+    // viewport. At 1200x320 in a 320px box that was 118 units at 1900px wide
+    // and 170 at 2560, which is why the star was always clipped. A 1200x300
+    // viewBox in a 420px box crops at most ~103, so nothing above y=110 is
+    // drawn and the tree survives every width.
     <svg
-      viewBox="0 0 1200 320"
+      viewBox="0 0 1200 300"
       preserveAspectRatio="xMidYMax slice"
       className={className}
       aria-hidden
@@ -92,21 +104,22 @@ export function WinterScene({ className = "" }: { readonly className?: string })
       {/* Peaks on the right only. The left pair was removed: the tree already
           occupies that side, and two shapes competing there read as clutter
           rather than depth. */}
-      <path d="M520 300 L700 138 L840 240 L980 128 L1240 300 Z" fill="#1e1c1b" />
+      <path d="M520 300 L700 150 L840 240 L980 142 L1240 300 Z" fill="#1e1c1b" />
       {/* Snow caps, following each summit. */}
-      <path d="M700 138 L742 176 L722 180 L700 166 L676 178 L660 172 Z" fill="#ffffff" opacity="0.2" />
-      <path d="M980 128 L1024 168 L1004 172 L980 158 L956 170 L938 164 Z" fill="#ffffff" opacity="0.2" />
+      <path d="M700 150 L742 186 L722 190 L700 177 L676 188 L660 182 Z" fill="#ffffff" opacity="0.2" />
+      <path d="M980 142 L1024 180 L1004 184 L980 171 L956 182 L938 176 Z" fill="#ffffff" opacity="0.2" />
 
       {/* Near slope, darkest, to seat the tree. */}
-      <path d="M0 268 C220 228, 430 252, 660 266 C880 280, 1030 250, 1200 266 L1200 320 L0 320 Z" fill="#171615" />
+      <path d="M0 256 C220 220, 430 242, 660 254 C880 266, 1030 240, 1200 254 L1200 300 L0 300 Z" fill="#171615" />
       <path
-        d="M0 268 C220 228, 430 252, 660 266 C880 280, 1030 250, 1200 266 L1200 274 C1030 258, 880 288, 660 274 C430 260, 220 236, 0 276 Z"
+        d="M0 256 C220 220, 430 242, 660 254 C880 266, 1030 240, 1200 254 L1200 262 C1030 248, 880 274, 660 262 C430 250, 220 228, 0 264 Z"
         fill="#ffffff"
         opacity="0.08"
       />
 
-      {/* Tree, left of centre so it never sits behind the hero copy. */}
-      <g transform="translate(200 108)">
+      {/* Tree, left of centre so it never sits behind the hero copy. The
+          scale keeps its full height inside the safe band above. */}
+      <g transform="translate(240 140) scale(0.87)">
         <rect x="-7" y="150" width="14" height="26" rx="3" fill="#4a3a22" />
 
         {/* Three tiers: gold body, a garland draped on each, scalloped snow
