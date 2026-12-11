@@ -46,7 +46,7 @@ export async function StatsStrip() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#121212]/80 backdrop-blur-[2px] px-[100px] pb-[100px] pt-[165px] mt-[50px] max-[720px]:mt-0 max-[720px]:px-[20px] max-[720px]:pb-[40px] max-[720px]:pt-[110px]">
+    <section className="relative overflow-hidden bg-[#121212]/80 px-[100px] pb-[100px] pt-[165px] mt-[50px] max-[720px]:mt-0 max-[720px]:px-[20px] max-[720px]:pb-[40px] max-[720px]:pt-[110px]">
       <Image
         src="/landing/stats-glow-left.svg"
         alt=""

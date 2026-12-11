@@ -16,7 +16,7 @@ export function SeasonalBackdrop() {
     <div className="pointer-events-none fixed inset-0 z-0" aria-hidden>
       {/* Sits on the viewport floor, so it stays on the horizon as the page
           scrolls rather than sliding away with the hero. */}
-      <WinterScene className="absolute bottom-0 left-0 h-[260px] w-full max-[720px]:hidden" />
+      <WinterScene className="absolute bottom-0 left-0 h-[320px] w-full max-[720px]:hidden" />
       <Snowfall />
     </div>
   );

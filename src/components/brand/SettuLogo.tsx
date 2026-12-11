@@ -29,16 +29,19 @@ export interface SettuLogoProps {
  */
 function SantaHat() {
   return (
-    <g transform="rotate(-14 100 120)" aria-hidden>
-      {/* Cone, drooping to the right. */}
+    <g transform="rotate(-16 100 132)" aria-hidden>
+      {/* Cone, drooping to the right. Nearly the mark's full width, or it
+          reads as a smudge once the logo is scaled down to ~26px tall. */}
       <path
-        d="M72 130 C78 106, 104 98, 119 108 C125 112, 128 120, 130 129 Z"
+        d="M60 150 C66 116, 104 100, 126 112 C136 118, 141 132, 144 149 Z"
         fill="#c0392f"
       />
+      {/* Shading down the right so the cone has some form. */}
+      <path d="M104 104 C122 104, 138 126, 144 149 L112 149 Z" fill="#a52f26" />
       {/* Brim: one rounded band across the base. */}
-      <rect x="67" y="125" width="68" height="13" rx="6.5" fill="#fdfdfd" />
+      <rect x="54" y="142" width="96" height="18" rx="9" fill="#fdfdfd" />
       {/* Bobble at the drooping tip. */}
-      <circle cx="122" cy="106" r="8.5" fill="#fdfdfd" />
+      <circle cx="131" cy="107" r="12" fill="#fdfdfd" />
     </g>
   );
 }
