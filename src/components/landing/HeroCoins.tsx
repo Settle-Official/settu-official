@@ -47,7 +47,9 @@ export function HeroCoins() {
               className="h-auto w-full"
             />
             {festive && CAPPED.has(key) && (
-              <SantaCap className="absolute left-[6%] top-[-14%] w-[58%]" />
+              // Overlaps the coin's top edge rather than clearing it: the
+              // brim has to cut across the rim for the cap to look worn.
+              <SantaCap className="absolute left-[8%] top-[-7%] w-[62%]" />
             )}
           </div>
         );
