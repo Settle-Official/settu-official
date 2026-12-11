@@ -38,12 +38,11 @@ export function WinterScene({ className = "" }: { readonly className?: string })
       className={className}
       aria-hidden
     >
-      {/* Far peaks. Lighter than the page ground so they read as mountains
-          rather than as a seam — the previous pass was nearly invisible. */}
-      <path d="M-40 300 L170 120 L300 232 L430 150 L600 300 Z" fill="#232120" />
+      {/* Peaks on the right only. The left pair was removed: the tree already
+          occupies that side, and two shapes competing there read as clutter
+          rather than depth. */}
       <path d="M520 300 L700 138 L840 240 L980 128 L1240 300 Z" fill="#1e1c1b" />
       {/* Snow caps, following each summit. */}
-      <path d="M170 120 L214 158 L196 164 L170 150 L146 162 L128 156 Z" fill="#ffffff" opacity="0.22" />
       <path d="M700 138 L742 176 L722 180 L700 166 L676 178 L660 172 Z" fill="#ffffff" opacity="0.2" />
       <path d="M980 128 L1024 168 L1004 172 L980 158 L956 170 L938 164 Z" fill="#ffffff" opacity="0.2" />
 

@@ -39,7 +39,7 @@ function SantaHat() {
       {/* Shading down the right so the cone has some form. */}
       <path d="M104 104 C122 104, 138 126, 144 149 L112 149 Z" fill="#a52f26" />
       {/* Brim: one rounded band across the base. */}
-      <rect x="54" y="142" width="96" height="18" rx="9" fill="#fdfdfd" />
+      <rect x="54" y="145" width="96" height="25" rx="9" fill="#fdfdfd" />
       {/* Bobble at the drooping tip. */}
       <circle cx="131" cy="107" r="12" fill="#fdfdfd" />
     </g>
