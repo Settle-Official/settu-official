@@ -8,6 +8,8 @@
 // signature that never arrives.
 
 import { SignClient } from "@walletconnect/sign-client";
+import { KeyValueStorage } from "@walletconnect/keyvaluestorage";
+import { ResilientStorage } from "./resilient-storage";
 import { enableRelayProxy, isRelayProxyEnabled } from "./relay-proxy";
 import { isWcDebug, wcLog } from "./wc-debug";
 import { BLOCKED_NETWORK_HELP } from "./network-help";
@@ -134,6 +136,9 @@ export function getSignClient() {
     clientPromise = SignClient.init({
       projectId,
       customStoragePrefix: STORAGE_PREFIX,
+      // The default storage, reopened if iOS Safari drops its IndexedDB
+      // connection while the user is away signing (resilient-storage.ts).
+      storage: new ResilientStorage(() => new KeyValueStorage()),
       metadata: {
         name: "Settu",
         description: "Convert USDC to your bank account in minutes.",
