@@ -11,10 +11,13 @@ test("runs from 10 December", () => {
   assert.equal(on("2026-12-31"), true);
 });
 
-test("carries across the new year and stops on the 7th", () => {
+test("carries across the new year and stops on the 31st", () => {
   assert.equal(on("2027-01-01"), true);
   assert.equal(on("2027-01-06"), true);
-  assert.equal(on("2027-01-07"), false);
+  assert.equal(on("2027-01-30"), true);
+  assert.equal(on("2027-01-31"), false);
+  // February is the first clear month, and a leap year must not change that.
+  assert.equal(on("2028-02-01"), false);
 });
 
 test("the rest of the year is plain — this is the point of the gate", () => {

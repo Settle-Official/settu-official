@@ -4,9 +4,9 @@
 // March. This closes on its own, and the env override exists so it can be
 // killed without a code change if it ever needs to be.
 
-/** 10 December to 6 January, inclusive. Month is 1-based for readability. */
+/** 10 December to 30 January, inclusive. Month is 1-based for readability. */
 const START = { month: 12, day: 10 };
-const END = { month: 1, day: 6 };
+const END = { month: 1, day: 30 };
 
 export function isFestiveDate(date: Date): boolean {
   const month = date.getMonth() + 1;
