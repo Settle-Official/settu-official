@@ -835,19 +835,45 @@ button {
   animation-iteration-count: infinite;
 }
 
+/* The sway is a triangle wave: --drift is the amplitude to EACH side, and the
+   x stops alternate every 12.5% for four cycles over the fall. Opacity is
+   interpolated independently of transform, so its two stops don't disturb the
+   nine below. y is spread evenly across them to keep the descent linear —
+   easing the whole animation instead would make flakes pulse vertically. */
 @keyframes snow-fall {
   0% {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(calc(var(--drift, 0px) * -1), 0, 0);
     opacity: 0;
   }
   10% {
     opacity: var(--peak, 0.85);
   }
+  12.5% {
+    transform: translate3d(var(--drift, 0px), 13.13vh, 0);
+  }
+  25% {
+    transform: translate3d(calc(var(--drift, 0px) * -1), 26.25vh, 0);
+  }
+  37.5% {
+    transform: translate3d(var(--drift, 0px), 39.38vh, 0);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -1), 52.5vh, 0);
+  }
+  62.5% {
+    transform: translate3d(var(--drift, 0px), 65.63vh, 0);
+  }
+  75% {
+    transform: translate3d(calc(var(--drift, 0px) * -1), 78.75vh, 0);
+  }
+  87.5% {
+    transform: translate3d(var(--drift, 0px), 91.88vh, 0);
+  }
   90% {
     opacity: var(--peak, 0.85);
   }
   100% {
-    transform: translate3d(var(--drift, 0), 105vh, 0);
+    transform: translate3d(calc(var(--drift, 0px) * -1), 105vh, 0);
     opacity: 0;
   }
 }

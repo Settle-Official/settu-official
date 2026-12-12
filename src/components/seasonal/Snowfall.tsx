@@ -43,10 +43,14 @@ const FLAKES: ReadonlyArray<Flake> = Array.from(
       // Nudged off an even split so columns don't line up.
       left: ((index * 100) / FLAKE_COUNT + a * 2.1) % 100,
       size,
-      duration: 13 + Math.round(a * 12),
+      duration: 26 + Math.round(a * 22),
       // Negative delays start mid-fall, so the screen is never empty at load.
-      delay: Math.round(c * 24),
-      drift: Math.round((b - 0.5) * 48),
+      // Spread across the whole duration range, which also scatters the sway
+      // phase — otherwise flakes would swing in step with each other.
+      delay: Math.round(c * 46),
+      // Amplitude of the sway to each side, not a one-way push; the sign
+      // comes from the keyframes. See .snowflake in globals.css.
+      drift: 8 + Math.round(b * 14),
       // Brightness tracks size, so the field reads as depth rather than as a
       // flat sheet — which is what a uniform opacity looks like at this count.
       peak: Number((0.4 + ((size - 2) / 5) * 0.5).toFixed(2)),
