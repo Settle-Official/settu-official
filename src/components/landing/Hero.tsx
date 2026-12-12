@@ -10,6 +10,7 @@ export function Hero() {
   // edge without being cut or painted over. `flow-root` keeps the nav's top
   // margin inside the section (overflow: clip doesn't stop it collapsing
   // through, which would open a dark band above the light rays).
+
   return (
     <section className="relative z-[1] flow-root overflow-x-clip">
       {/* Background layers — full-bleed from the true page top, behind the

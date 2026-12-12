@@ -102,7 +102,7 @@ export function TrustSection() {
     <section
       ref={sectionRef}
       id="security"
-      className="relative flex flex-col items-center gap-[30px] overflow-hidden bg-[#121212] p-[100px] max-[720px]:gap-[40px] max-[720px]:p-[20px]"
+      className="relative flex flex-col items-center gap-[30px] overflow-hidden bg-transparent p-[100px] max-[720px]:gap-[40px] max-[720px]:p-[20px]"
     >
       <div className="flex w-[890px] max-w-full flex-col items-center gap-[20px] text-center">
         <div className="flex items-center justify-center">

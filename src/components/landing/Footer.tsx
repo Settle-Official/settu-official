@@ -37,7 +37,7 @@ export function Footer() {
   return (
     <footer
       id="support"
-      className="flex flex-col items-center gap-[30px] overflow-x-clip bg-[#121212] py-[20px]"
+      className="flex flex-col items-center gap-[30px] overflow-x-clip bg-transparent py-[20px]"
     >
       {/* Oversized wordmark on the same seamless marquee as the chain logos
           (four copies, track slides -50%), fading into the background at

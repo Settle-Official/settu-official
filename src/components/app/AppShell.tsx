@@ -15,6 +15,7 @@ import { useAgentUnread } from "./AgentUnread";
 import { useScreenBack } from "./ScreenBack";
 import { useNotifications } from "./Notifications";
 import { SettuLogo } from "@/components/brand/SettuLogo";
+import { isFestive } from "@/lib/season";
 import { SettuMark } from "@/components/brand/SettuMark";
 import { NoticeBanner } from "./NoticeBanner";
 import { NoticeModal } from "./NoticeModal";
@@ -49,6 +50,9 @@ function isActive(pathname: string, href: string) {
 }
 
 export function AppShell({ children }: { readonly children: ReactNode }) {
+  // Just the hat in here. The tree and snow stay on the landing page — this
+  // is where people move money, and scenery behind that reads wrong.
+  const festive = isFestive();
   const pathname = usePathname();
   const router = useRouter();
   // A screen with its own wallet (offramp/agent by source chain, onramp
@@ -149,7 +153,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
         {collapsed ? (
           <SettuMark decorative className="h-[34px] w-auto" />
         ) : (
-          <SettuLogo decorative className="h-[26px] w-auto" />
+          <SettuLogo decorative className="h-[26px] w-auto" festive={festive} />
         )}
       </Link>
       <button
@@ -205,7 +209,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
               keeps the narrower floating panel. */}
           <aside className="app-drawer-panel absolute left-[12px] top-[12px] flex h-[calc(100dvh-24px)] w-[264px] flex-col gap-[30px] rounded-[20px] bg-[#1e1c1c] shadow-[0_24px_48px_rgba(0,0,0,0.5)] max-[720px]:inset-0 max-[720px]:h-full max-[720px]:w-full max-[720px]:gap-[30px] max-[720px]:rounded-none max-[720px]:py-[40px]">
             <div className="flex h-[60px] items-center justify-between px-[20px] py-[10px] max-[720px]:h-[61px] max-[720px]:border-b max-[720px]:border-[#242323]">
-              <SettuLogo className="h-[26px] w-auto" />
+              <SettuLogo className="h-[26px] w-auto" festive={festive} />
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
@@ -252,7 +256,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
           </div>
 
           {/* Phone-only wordmark + menu. */}
-          <SettuLogo className="hidden h-[26px] w-auto max-[720px]:block" />
+          <SettuLogo className="hidden h-[26px] w-auto max-[720px]:block" festive={festive} />
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
