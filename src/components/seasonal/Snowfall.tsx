@@ -5,7 +5,7 @@
 // this app's traffic comes from. These are transform-and-opacity keyframes,
 // which the compositor handles without touching layout or the main thread.
 //
-// Hidden entirely under prefers-reduced-motion, and thinned to every third
+// Hidden entirely under prefers-reduced-motion, and thinned to every fourth
 // flake on phones — see .snowfall in globals.css.
 
 /**
@@ -16,7 +16,7 @@
  * would mismatch on hydration. The irregular multipliers keep flakes off a
  * visible grid and stop them pulsing in unison.
  */
-const FLAKE_COUNT = 48;
+const FLAKE_COUNT = 96;
 
 interface Flake {
   left: number;
@@ -24,6 +24,7 @@ interface Flake {
   duration: number;
   delay: number;
   drift: number;
+  peak: number;
 }
 
 // Deterministic: a fractional-part hash, not a PRNG with hidden state.
@@ -37,14 +38,18 @@ const FLAKES: ReadonlyArray<Flake> = Array.from(
     const a = spread(index, 0.6180339887);
     const b = spread(index, 0.7548776662);
     const c = spread(index, 0.4142135624);
+    const size = 2 + Math.round(b * 5);
     return {
       // Nudged off an even split so columns don't line up.
       left: ((index * 100) / FLAKE_COUNT + a * 2.1) % 100,
-      size: 2 + Math.round(b * 5),
+      size,
       duration: 13 + Math.round(a * 12),
       // Negative delays start mid-fall, so the screen is never empty at load.
       delay: Math.round(c * 24),
       drift: Math.round((b - 0.5) * 48),
+      // Brightness tracks size, so the field reads as depth rather than as a
+      // flat sheet — which is what a uniform opacity looks like at this count.
+      peak: Number((0.4 + ((size - 2) / 5) * 0.5).toFixed(2)),
     };
   },
 );
@@ -64,6 +69,7 @@ export function Snowfall({ className = "" }: { readonly className?: string }) {
               animationDuration: `${flake.duration}s`,
               animationDelay: `-${flake.delay}s`,
               "--drift": `${flake.drift}px`,
+              "--peak": flake.peak,
             } as React.CSSProperties
           }
         />

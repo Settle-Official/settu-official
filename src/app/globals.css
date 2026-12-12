@@ -841,10 +841,10 @@ button {
     opacity: 0;
   }
   10% {
-    opacity: 0.85;
+    opacity: var(--peak, 0.85);
   }
   90% {
-    opacity: 0.85;
+    opacity: var(--peak, 0.85);
   }
   100% {
     transform: translate3d(var(--drift, 0), 105vh, 0);
@@ -853,13 +853,13 @@ button {
 }
 
 /* Phones carry most of this app's traffic and the least headroom, so they
-   get roughly a third of the flakes rather than none — same compositor-only
-   animation, a third of the layers to composite.
+   get a quarter of the flakes rather than none — same compositor-only
+   animation, a quarter of the layers to composite.
 
-   Every third rather than the first N: a flake's `left` comes from its index,
-   so keeping a prefix would pile them all into the left third of the screen. */
+   Every fourth rather than the first N: a flake's `left` comes from its index,
+   so keeping a prefix would pile them all into one quarter of the screen. */
 @media (max-width: 720px) {
-  .snowflake:not(:nth-child(3n + 1)) {
+  .snowflake:not(:nth-child(4n + 1)) {
     display: none;
   }
 }

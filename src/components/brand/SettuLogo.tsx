@@ -37,8 +37,8 @@ export interface SettuLogoProps {
  * HAT_DROP slides it down the mark — raise it to sit deeper, lower it toward
  * 0 to perch higher. HAT_TILT is the lean, in degrees, negative to the left.
  */
-const HAT_DROP = 14;
-const HAT_TILT = -12;
+const HAT_DROP =20;
+const HAT_TILT = -18;
 
 function SantaHat() {
   return (
