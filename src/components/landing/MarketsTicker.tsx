@@ -30,7 +30,7 @@ function Item({ m }: { m: MarketRate }) {
 export async function MarketsTicker() {
   const rates = await getMarketRates();
   return (
-    <section aria-labelledby="markets-heading" className="relative bg-[#121212]/80 px-[100px] pb-[90px] max-[720px]:px-[20px] max-[720px]:pt-[56px] max-[720px]:pb-[50px]">
+    <section aria-labelledby="markets-heading" className="relative bg-transparent px-[100px] pb-[90px] max-[720px]:px-[20px] max-[720px]:pt-[56px] max-[720px]:pb-[50px]">
       <div className="mx-auto flex w-[1240px] max-w-full flex-col items-center gap-[28px]">
         <div className="flex flex-col items-center gap-[10px] text-center">
           <h2 id="markets-heading" className="landing-fraunces text-[40px] text-white max-[720px]:text-[32px] max-[720px]:leading-[1.15]">

@@ -1,6 +1,4 @@
 import Image from "next/image";
-import { SantaCap } from "@/components/seasonal/SantaCap";
-import { isFestive } from "@/lib/season";
 
 // The three pieces of the Figma illustration, split so they can animate.
 // Positions/sizes are each piece's crop box inside the original 900×600
@@ -13,12 +11,7 @@ const LAYERS = {
   bank: { src: "/landing/hero-coin-bank.png", x: 503, y: 117, w: 385, h: 413 },
 };
 
-// The two coins wear one; the swap toggle between them does not.
-const CAPPED = new Set(["usdc", "bank"]);
-
 export function HeroCoins() {
-  const festive = isFestive();
-
   return (
     <div
       className="landing-coins relative w-[417px] max-w-full max-[720px]:w-[232px]"
@@ -29,29 +22,16 @@ export function HeroCoins() {
       {(["usdc", "toggle", "bank"] as const).map((key) => {
         const l = LAYERS[key];
         return (
-          // The animation moved from the image to this wrapper so the cap
-          // rides with its coin: the keyframes translate and flip the coins
-          // past each other, and a separately positioned cap would be left
-          // behind the moment they swap.
-          <div
+          <Image
             key={key}
-            className={`landing-coin landing-coin-${key} absolute`}
+            src={l.src}
+            alt=""
+            width={l.w}
+            height={l.h}
+            priority
+            className={`landing-coin landing-coin-${key} absolute h-auto`}
             style={{ left: pct(l.x, 900), top: pct(l.y, 600), width: pct(l.w, 900) }}
-          >
-            <Image
-              src={l.src}
-              alt=""
-              width={l.w}
-              height={l.h}
-              priority
-              className="h-auto w-full"
-            />
-            {festive && CAPPED.has(key) && (
-              // Overlaps the coin's top edge rather than clearing it: the
-              // brim has to cut across the rim for the cap to look worn.
-              <SantaCap className="absolute left-[8%] top-[-7%] w-[62%]" />
-            )}
-          </div>
+          />
         );
       })}
     </div>

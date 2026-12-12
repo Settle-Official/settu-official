@@ -54,7 +54,7 @@ export function Faq() {
   return (
     <section
       id="faq"
-      className="flex flex-col items-center gap-[50px] bg-[#121212]/80 p-[100px] max-[720px]:p-[20px]"
+      className="flex flex-col items-center gap-[50px] bg-transparent p-[100px] max-[720px]:p-[20px]"
     >
       <div className="flex flex-col items-center gap-[20px] text-center">
         <span
