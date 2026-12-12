@@ -21,27 +21,39 @@ export interface SettuLogoProps {
 /**
  * A santa hat worn by the $ mark.
  *
- * Drawn in the lockup's own viewBox so it scales with the logo and needs no
- * sizing of its own. That viewBox is "63 96 523 133" and the mark starts at
- * y=96 — its top edge IS the top of the frame — so anything drawn above the
- * mark is clipped away. The hat therefore sits *over* the mark's upper-left
- * shoulder rather than floating above it, tilted so it reads as worn.
+ * The lockup's viewBox is "63 96 523 133" and the mark starts at y=96 — its
+ * top edge IS the top of the frame. Drawing the hat inside those bounds is
+ * what made it cover half the $ instead of sitting on it.
+ *
+ * So it is drawn ABOVE y=96 and the <svg> is given `overflow-visible` when
+ * festive. Extending the viewBox instead would have worked too, but it
+ * changes the lockup's aspect ratio, and since callers size the logo by
+ * height the whole wordmark would shrink at every call site.
  */
 function SantaHat() {
   return (
-    <g transform="rotate(-16 100 132)" aria-hidden>
-      {/* Cone, drooping to the right. Nearly the mark's full width, or it
-          reads as a smudge once the logo is scaled down to ~26px tall. */}
+    // Tilted about a point near the mark's crown. The brim's underside lands
+    // around y=112 — about an eighth into the mark — so it rests on the $
+    // instead of sitting on a flat line floating above it.
+    <g transform="rotate(-12 110 100)" aria-hidden>
+      {/* Cone, drooping right. Kept low enough that the bobble clears the
+          frame by ~52 units: at a 25px lockup that is 10px of overflow, and
+          every call site has at least 17px of headroom above the logo. */}
       <path
-        d="M60 150 C66 116, 104 100, 126 112 C136 118, 141 132, 144 149 Z"
+        d="M68 90 C72 60, 108 46, 134 60 C146 68, 155 80, 158 92 Z"
         fill="#c0392f"
       />
       {/* Shading down the right so the cone has some form. */}
-      <path d="M104 104 C122 104, 138 126, 144 149 L112 149 Z" fill="#a52f26" />
-      {/* Brim: one rounded band across the base. */}
-      <rect x="54" y="145" width="96" height="25" rx="9" fill="#fdfdfd" />
-      {/* Bobble at the drooping tip. */}
-      <circle cx="131" cy="107" r="12" fill="#fdfdfd" />
+      <path d="M106 50 C130 54, 152 74, 158 92 L116 92 Z" fill="#a8302a" />
+      {/* Brim, a soft band rather than a rectangle — a hard edge reads as a
+          bar across the letter once this is scaled to ~25px tall. */}
+      <path
+        d="M60 94 C62 82, 76 78, 110 78 C144 78, 160 82, 162 94
+           C162 106, 148 110, 110 110 C72 110, 60 106, 60 94 Z"
+        fill="#fdfdfd"
+      />
+      {/* Bobble, hanging off the drooping tip. */}
+      <circle cx="146" cy="62" r="12" fill="#fdfdfd" />
     </g>
   );
 }
@@ -72,7 +84,10 @@ export function SettuLogo({
   return (
     <svg
       viewBox={LOCKUP.viewBox}
-      className={className}
+      // An <svg> clips to its viewBox by default, which is what cut the hat
+      // in half. Only opened up when festive, so the plain lockup keeps its
+      // guarantee of never painting outside the box it is given.
+      className={`${className}${festive ? " overflow-visible" : ""}`}
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": "Settu" })}
     >
       <defs>

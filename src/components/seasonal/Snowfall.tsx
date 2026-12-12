@@ -5,8 +5,8 @@
 // this app's traffic comes from. These are transform-and-opacity keyframes,
 // which the compositor handles without touching layout or the main thread.
 //
-// Hidden entirely under prefers-reduced-motion and on small screens — see
-// .snowfall in globals.css.
+// Hidden entirely under prefers-reduced-motion, and thinned to every third
+// flake on phones — see .snowfall in globals.css.
 
 /**
  * Spread, size, speed, delay and sideways drift per flake.

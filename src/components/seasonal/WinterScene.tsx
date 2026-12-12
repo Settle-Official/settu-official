@@ -87,20 +87,15 @@ function Bough({
   return <path d={d} fill={fill} opacity={opacity} />;
 }
 
-export function WinterScene({ className = "" }: { readonly className?: string }) {
+/**
+ * The scene itself, framed by whichever <svg> wraps it.
+ *
+ * Shared rather than duplicated because phones need a different *window* onto
+ * the same drawing, not a different drawing — see WinterScene below.
+ */
+function Scene() {
   return (
-    // `slice` scales to COVER the box and crops the overflow, and `YMax`
-    // anchors the bottom — so the TOP is what gets cut, by more the wider the
-    // viewport. At 1200x320 in a 320px box that was 118 units at 1900px wide
-    // and 170 at 2560, which is why the star was always clipped. A 1200x300
-    // viewBox in a 420px box crops at most ~103, so nothing above y=110 is
-    // drawn and the tree survives every width.
-    <svg
-      viewBox="0 0 1200 300"
-      preserveAspectRatio="xMidYMax slice"
-      className={className}
-      aria-hidden
-    >
+    <>
       {/* Peaks on the right only. The left pair was removed: the tree already
           occupies that side, and two shapes competing there read as clutter
           rather than depth. */}
@@ -153,6 +148,40 @@ export function WinterScene({ className = "" }: { readonly className?: string })
         <rect x="22" y="164" width="26" height="16" rx="3" fill="#7a2f2a" />
         <rect x="33" y="164" width="4" height="16" fill="#f4e1ad" opacity="0.8" />
       </g>
-    </svg>
+    </>
+  );
+}
+
+export function WinterScene({ className = "" }: { readonly className?: string }) {
+  return (
+    <div className={className} aria-hidden>
+      {/* Wide screens. `slice` scales to COVER the box and crops the rest, and
+          `YMax` anchors the bottom — so the TOP is what gets cut, by more the
+          wider the viewport. At 1200x320 in a 320px box that was 118 units at
+          1900px wide and 170 at 2560, which is why the star kept getting
+          clipped. 1200x300 in a 420px box crops at most ~103, and nothing is
+          drawn above y=110, so the tree survives every width. */}
+      <svg
+        viewBox="0 0 1200 300"
+        preserveAspectRatio="xMidYMax slice"
+        className="absolute bottom-0 left-0 h-[420px] w-full max-[720px]:hidden"
+      >
+        <Scene />
+      </svg>
+
+      {/* Phones. The same drawing cannot simply be unhidden here: below an
+          aspect of 4 `slice` starts cropping HORIZONTALLY, and at 390x420 it
+          keeps only x 460–740 — the tree, at x 184–296, is entirely outside
+          it. So phones get a narrower window onto the same scene, framed on
+          the tree, and a box whose aspect matches the viewBox exactly, which
+          is what makes the crop zero at every width instead of merely small. */}
+      <svg
+        viewBox="140 100 600 200"
+        preserveAspectRatio="xMidYMax meet"
+        className="absolute bottom-0 left-0 hidden aspect-[3/1] w-full max-[720px]:block"
+      >
+        <Scene />
+      </svg>
+    </div>
   );
 }

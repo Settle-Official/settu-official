@@ -852,10 +852,14 @@ button {
   }
 }
 
-/* Phones carry most of this app's traffic and the least headroom, and the
-   flakes are barely legible at that width anyway. */
+/* Phones carry most of this app's traffic and the least headroom, so they
+   get roughly a third of the flakes rather than none — same compositor-only
+   animation, a third of the layers to composite.
+
+   Every third rather than the first N: a flake's `left` comes from its index,
+   so keeping a prefix would pile them all into the left third of the screen. */
 @media (max-width: 720px) {
-  .snowfall {
+  .snowflake:not(:nth-child(3n + 1)) {
     display: none;
   }
 }
