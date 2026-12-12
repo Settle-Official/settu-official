@@ -30,12 +30,22 @@ export interface SettuLogoProps {
  * changes the lockup's aspect ratio, and since callers size the logo by
  * height the whole wordmark would shrink at every call site.
  */
+/**
+ * The two knobs for seating the hat, in lockup units (the mark is 133 tall,
+ * so ~5 units is 1px at the 25px nav logo).
+ *
+ * HAT_DROP slides it down the mark — raise it to sit deeper, lower it toward
+ * 0 to perch higher. HAT_TILT is the lean, in degrees, negative to the left.
+ */
+const HAT_DROP = 14;
+const HAT_TILT = -12;
+
 function SantaHat() {
   return (
-    // Tilted about a point near the mark's crown. The brim's underside lands
-    // around y=112 — about an eighth into the mark — so it rests on the $
-    // instead of sitting on a flat line floating above it.
-    <g transform="rotate(-12 110 100)" aria-hidden>
+    // Tilted about a point near the mark's crown, then dropped onto it. The
+    // brim's underside lands inside the mark's top so it rests on the $
+    // rather than floating above it.
+    <g transform={`translate(0 ${HAT_DROP}) rotate(${HAT_TILT} 110 100)`} aria-hidden>
       {/* Cone, drooping right. Kept low enough that the bobble clears the
           frame by ~52 units: at a 25px lockup that is 10px of overflow, and
           every call site has at least 17px of headroom above the logo. */}
