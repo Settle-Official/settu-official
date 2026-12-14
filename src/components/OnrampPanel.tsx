@@ -26,6 +26,7 @@ import {
   isDirectDelivery,
   isValidDeliveryAddress,
   onrampDeliveryChainOptions,
+  onrampMinUsdc,
   paycrestNetworkFor,
   type OnrampDeliveryChain,
 } from "@/lib/onramp/delivery-chains";
@@ -101,9 +102,6 @@ export interface OnrampPanelProps {
   readonly usdcBalance?: number | null;
   readonly isLoadingBalance?: boolean;
 }
-
-/** Matches the offramp form's floor so the two screens agree. */
-const MIN_USDC = 0.7;
 
 // The provider's status sequence, as steps. `settling` and `settled` are one
 // step to the user — both mean "the USDC is being released" — and `pending`
@@ -427,13 +425,15 @@ export function OnrampPanel({
     !hasAmount ? null : amountMode === "crypto" ? typed : rate ? typed / rate : null;
   const fiatAmount =
     !hasAmount ? null : amountMode === "fiat" ? typed : rate ? typed * rate : null;
-  const meetsMinimum = usdcAmount !== null && usdcAmount >= MIN_USDC;
+  // Per network: Solana's floor is higher than the rest.
+  const minUsdc = onrampMinUsdc(deliveryChain);
+  const meetsMinimum = usdcAmount !== null && usdcAmount >= minUsdc;
 
   // Ask before the user fills in bank and identity details, not after: with
   // no provider on the buy side, no order can be created whatever they type
   // (seen 2026-10-13, when Paycrest had none for NGN on any network).
   const probeUsdc =
-    usdcAmount !== null && usdcAmount >= MIN_USDC
+    usdcAmount !== null && usdcAmount >= minUsdc
       ? Number(usdcAmount.toFixed(2))
       : AVAILABILITY_PROBE_USDC;
   useEffect(() => {
@@ -778,7 +778,7 @@ export function OnrampPanel({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-[10px] font-[family-name:var(--font-inter)] text-[16px] leading-[19px] text-white max-[720px]:gap-[8px] max-[720px]:text-[13px] max-[720px]:leading-[16px]">
-              <span>Min {MIN_USDC} USDC</span>
+              <span>Min {minUsdc} USDC</span>
               <span className="size-[6px] rounded-full bg-[#c4c4c4]" aria-hidden="true" />
               <span>
                 {isLoadingBalance
@@ -790,7 +790,7 @@ export function OnrampPanel({
               {hasAmount && !meetsMinimum && (
                 <>
                   <span className="size-[6px] rounded-full bg-[#c4c4c4]" aria-hidden="true" />
-                  <span className="text-[#e07a7e]">Below the {MIN_USDC} USDC minimum</span>
+                  <span className="text-[#e07a7e]">Below the {minUsdc} USDC minimum</span>
                 </>
               )}
             </div>

@@ -11,6 +11,8 @@ import {
   deliveryAddressOf,
   explorerTxUrl,
   parseDeliveryChain,
+  onrampMinUsdc,
+  DEFAULT_ONRAMP_MIN_USDC,
 } from "./delivery-chains";
 
 const ENV = "NEXT_PUBLIC_ONRAMP_DELIVERY_CHAINS_ENABLED";
@@ -109,4 +111,12 @@ test("explorer links point at the chain that carried the delivery", () => {
 
 test("every chain has a label for the UI", () => {
   for (const c of Object.values(ONRAMP_DELIVERY_CHAINS)) assert.ok(c.label.length > 0);
+});
+
+test("Solana's order floor is above Paycrest's ~1 USDC minimum; the rest use the default", () => {
+  // Paycrest: "Amount is below the minimum of 1502.29 for this network" at a ~1,502 NGN rate.
+  assert.ok(onrampMinUsdc("solana") > 1);
+  for (const chain of ["stellar", "base", "ethereum", "arbitrum", "polygon"] as const) {
+    assert.equal(onrampMinUsdc(chain), DEFAULT_ONRAMP_MIN_USDC);
+  }
 });
