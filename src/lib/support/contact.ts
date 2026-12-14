@@ -45,7 +45,7 @@ export const TELEGRAM_SUPPORT = {
 } as const;
 
 export const SOCIAL_LINKS: readonly SocialLink[] = [
-  { label: "X", href: "https://x.com/settu_official1" },
+  { label: "X", href: "https://x.com/settu_hq" },
   { label: "LinkedIn", href: "https://www.linkedin.com/" },
   { label: "Instagram", href: "https://www.instagram.com/settu.official1" },
 ];

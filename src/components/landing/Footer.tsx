@@ -19,7 +19,7 @@ const SOCIALS = [
   },
   {
     label: "X",
-    href: "https://x.com/settu_official1",
+    href: "https://x.com/settu_hq",
     icon: (
       <path d="M17.7 3h3.1l-6.8 7.8L22 21h-6.3l-4.9-6.4L5.2 21H2.1l7.3-8.3L1.7 3h6.4l4.4 5.9L17.7 3Zm-1.1 16.2h1.7L7.2 4.7H5.4l11.2 14.5Z" />
     ),
