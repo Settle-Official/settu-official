@@ -17,10 +17,11 @@ import { CloseIcon } from "./app/icons";
  * Closes on the close button, a tap anywhere outside the card, or Escape.
  */
 const ANNOUNCEMENT = {
-  id: "onramp-base-arbitrum-2026-12",
+  // New id, so people who closed the Base/Arbitrum one see this once too.
+  id: "onramp-solana-2026-12",
   // Only announce what's actually switched on in this deploy, so the popup
   // can ship before the env flag flips without announcing a dead feature.
-  isLive: () => isOnrampChainEnabled("base") && isOnrampChainEnabled("arbitrum"),
+  isLive: () => isOnrampChainEnabled("solana"),
 } as const;
 
 const SEEN_KEY = "settu:announcement-seen";
@@ -102,8 +103,11 @@ export function AnnouncementModal() {
         </div>
 
         <div className="flex items-center gap-[10px]">
+          {/* The Solana mark is black on transparent: give it a white disc like the others. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/landing/chain-logo-3-base.png" alt="" className="size-[44px] rounded-full" />
+          <img src="/landing/chain-logo-6-solana.png" alt="" style={{ backgroundColor: "#ffffff" }} className="size-[44px] rounded-full p-[9px]" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/landing/chain-logo-3-base.png" alt="" className="-ml-[18px] size-[44px] rounded-full ring-[3px] ring-[#232222]" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/landing/chain-logo-4-arbitrum.png" alt="" className="-ml-[18px] size-[44px] rounded-full ring-[3px] ring-[#232222]" />
         </div>
@@ -113,11 +117,12 @@ export function AnnouncementModal() {
             id="announcement-title"
             className="font-fraunces text-[26px] leading-[32px] text-white max-[720px]:text-[22px] max-[720px]:leading-[28px]"
           >
-            Buy USDC on Base and Arbitrum
+            Buy USDC on Solana
           </h2>
           <p className="text-[15px] leading-[24px] text-[#d6d2d2] max-[720px]:text-[14px] max-[720px]:leading-[22px]">
-            Onramp is now live on Base and Arbitrum. Pay in naira by bank
-            transfer and get USDC straight to your wallet, no bridging needed.
+            Onramp is now live on Solana, alongside Base and Arbitrum. Pay in
+            naira by bank transfer and get USDC straight to your wallet, no
+            bridging needed.
           </p>
         </div>
 
