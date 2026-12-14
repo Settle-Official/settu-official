@@ -34,7 +34,17 @@ export interface OnrampDeliveryChainConfig {
   addressKind: AddressKind;
   /** Explorer transaction URL prefix (hash appended). */
   explorerTx: string;
+  /**
+   * Smallest order Paycrest accepts on this network, in USDC, where it is
+   * higher than the default. Paycrest only reveals it in the 400 at order
+   * creation (no API returns it up front), so it is kept here and enforced
+   * in the form before the user fills anything in.
+   */
+  minUsdc?: number;
 }
+
+/** Floor for every network without its own; matches the offramp form. */
+export const DEFAULT_ONRAMP_MIN_USDC = 0.7;
 
 // Order here is the order the picker shows.
 export const ONRAMP_DELIVERY_CHAINS: Record<OnrampDeliveryChain, OnrampDeliveryChainConfig> = {
@@ -85,6 +95,10 @@ export const ONRAMP_DELIVERY_CHAINS: Record<OnrampDeliveryChain, OnrampDeliveryC
     paycrestNetwork: "solana",
     addressKind: "solana",
     explorerTx: "https://solscan.io/tx/",
+    // Paycrest rejects Solana orders under about 1 USDC ("below the minimum
+    // of 1502.29" NGN at a ~1,502 rate, 2026-12-10). 1.05 leaves room for
+    // the rate moving between the quote and the order.
+    minUsdc: 1.05,
   },
 };
 
@@ -121,6 +135,10 @@ export function onrampDeliveryChainOptions(): { code: OnrampDeliveryChain; name:
   return Object.values(ONRAMP_DELIVERY_CHAINS)
     .filter((c) => isOnrampChainEnabled(c.code))
     .map((c) => ({ code: c.code, name: c.label }));
+}
+
+export function onrampMinUsdc(chain: OnrampDeliveryChain): number {
+  return ONRAMP_DELIVERY_CHAINS[chain].minUsdc ?? DEFAULT_ONRAMP_MIN_USDC;
 }
 
 export function isDirectDelivery(chain: OnrampDeliveryChain): boolean {
