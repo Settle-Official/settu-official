@@ -131,10 +131,10 @@ export function watchProposalExpiry(): ProposalExpiry {
   const expired = new Promise<never>((_resolve, reject) => {
     getSignClient()
       .then((client) => {
-        const onExpire = () => {
-          wcLog("proposal expired");
-          reject(new Error(PROPOSAL_EXPIRED_HELP));
-        };
+        // No wcLog here: the debug block in getSignClient already traces
+        // proposal_expire, and logging twice muddles the phone trace this
+        // exists to make readable.
+        const onExpire = () => reject(new Error(PROPOSAL_EXPIRED_HELP));
         client.on("proposal_expire", onExpire);
         dispose = () => client.off("proposal_expire", onExpire);
       })
