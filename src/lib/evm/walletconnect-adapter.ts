@@ -2,7 +2,11 @@ import { EVM_SOURCE_CHAINS } from "@/lib/cctp/evm-chains";
 import { openSheet, closeSheet, watchSheetDismissal } from "@/lib/wallet/appkit";
 import { isMobileBrowser } from "@/lib/platform";
 import { wcLog } from "@/lib/wallet/wc-debug";
-import { createPairing, getSignClient } from "@/lib/wallet/sign-client";
+import {
+  createPairing,
+  getSignClient,
+  watchProposalExpiry,
+} from "@/lib/wallet/sign-client";
 
 // The shared client, not one of our own. Two SignClients share the "wc@2:core"
 // storage namespace while keeping separate in-memory state, so a relay response
@@ -55,6 +59,9 @@ export async function proposeEvmSession(
 
   // Watch before opening so the close-after-open transition can't be missed.
   const watcher = watchSheetDismissal();
+  // The proposal can lapse while the user is still in their wallet — a
+  // backgrounded tab loses its socket, and the approval then lands on nothing.
+  const expiry = watchProposalExpiry();
   if (uri) {
     onUri(uri);
     // The one AppKit instance on the page — see src/lib/wallet/appkit.ts.
@@ -81,14 +88,23 @@ export async function proposeEvmSession(
     (e) => wcLog(`evm: approval failed: ${(e as Error)?.message ?? e}`),
   );
   watcher.dismissed.catch(() => wcLog("evm: wallet sheet closed"));
+  // Can fire during the openSheet await above, before the race attaches a
+  // handler; the race keeps its own, this only closes that window.
+  expiry.expired.catch(() => {});
 
   let session;
   try {
-    session = await Promise.race([pending, watcher.dismissed, timeout]);
+    session = await Promise.race([
+      pending,
+      watcher.dismissed,
+      expiry.expired,
+      timeout,
+    ]);
   } finally {
     // Close whether approved, rejected, dismissed or timed out, so the sheet
     // never outlives the attempt it belongs to.
     watcher.dispose();
+    expiry.dispose();
     await closeSheet();
   }
 

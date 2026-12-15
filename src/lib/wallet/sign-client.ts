@@ -12,7 +12,7 @@ import { KeyValueStorage } from "@walletconnect/keyvaluestorage";
 import { ResilientStorage } from "./resilient-storage";
 import { enableRelayProxy, isRelayProxyEnabled } from "./relay-proxy";
 import { isWcDebug, wcLog } from "./wc-debug";
-import { BLOCKED_NETWORK_HELP } from "./network-help";
+import { BLOCKED_NETWORK_HELP, PROPOSAL_EXPIRED_HELP } from "./network-help";
 
 // Changing this orphans existing sessions: they live under the old prefix.
 const STORAGE_PREFIX = "settu";
@@ -109,6 +109,42 @@ async function attempt<T>(
  * proxy on our own domain (relay-proxy.ts) and tries once more. That choice is
  * remembered, so later page loads start on the proxy.
  */
+export interface ProposalExpiry {
+  /** Rejects once the pairing proposal lapses. Never resolves. */
+  expired: Promise<never>;
+  dispose: () => void;
+}
+
+/**
+ * Watches for the pairing proposal lapsing.
+ *
+ * A proposal has its own lifetime, shorter than our approval timeout. Once it
+ * passes, the wallet's approval has nothing to land on and the screen simply
+ * stops — the failure every phone report described, and an unhandled
+ * "Proposal expired" rejection in the console. Racing this makes it a clear,
+ * retryable error at the moment it actually dies.
+ *
+ * Mirrors watchSheetDismissal in appkit.ts.
+ */
+export function watchProposalExpiry(): ProposalExpiry {
+  let dispose = () => {};
+  const expired = new Promise<never>((_resolve, reject) => {
+    getSignClient()
+      .then((client) => {
+        // No wcLog here: the debug block in getSignClient already traces
+        // proposal_expire, and logging twice muddles the phone trace this
+        // exists to make readable.
+        const onExpire = () => reject(new Error(PROPOSAL_EXPIRED_HELP));
+        client.on("proposal_expire", onExpire);
+        dispose = () => client.off("proposal_expire", onExpire);
+      })
+      .catch(() => {
+        // No client means the caller already failed for a better reason.
+      });
+  });
+  return { expired, dispose };
+}
+
 export async function createPairing<T>(
   propose: (client: Client) => Promise<T>,
 ): Promise<T> {
