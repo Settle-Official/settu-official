@@ -101,7 +101,9 @@ test("phase ordering: best rate does not rescue a provider whose band excludes t
     !result.providerIds.includes("NARROW01"),
     "a provider that cannot settle the amount must be filtered out before ranking",
   );
-  assert.equal(result.rate, 1360.32);
+  // Best eligible offer still leads the queue; the order is priced at the queue's floor.
+  assert.equal(Number(result.offers[0].rate), 1360.32);
+  assert.ok(result.rate <= 1360.32);
 });
 
 test("phase ordering: best rate does not rescue a provider with insufficient balance", () => {
@@ -116,7 +118,9 @@ test("phase ordering: best rate does not rescue a provider with insufficient bal
     !result.providerIds.includes("BROKE001"),
     "liquidity is a capability gate, not a ranking penalty",
   );
-  assert.equal(result.rate, 1360.32);
+  // Best eligible offer still leads the queue; the order is priced at the queue's floor.
+  assert.equal(Number(result.offers[0].rate), 1360.32);
+  assert.ok(result.rate <= 1360.32);
 });
 
 test("picks the tier whose band contains the amount, not another band of the same provider", () => {
@@ -196,7 +200,8 @@ test("relaxes the success floor rather than returning nothing", () => {
     offer("WEAK0001", "1400", "1", "100", "99999999", "40.00"),
     offer("WEAK0002", "1300", "1", "100", "99999999", null),
   ];
-  const result = selectTopProviders(book, { ...BASE_OPTS, amount: 10 });
+  // Spread limit off: this test is about the success floor, not the price spread.
+  const result = selectTopProviders(book, { ...BASE_OPTS, amount: 10, maxQueueSpread: 1 });
 
   assert.equal(result.relaxedSuccessFloor, true);
   assert.deepEqual(result.providerIds, ["WEAK0001", "WEAK0002"]);
@@ -245,13 +250,14 @@ test("buy side ranks by lowest rate", () => {
     offer("CHEAPEST", "1400", "1", "1000", "99999999", "99.00", 100, { side: "buy" }),
     offer("MIDPRICE", "1450", "1", "1000", "99999999", "99.00", 100, { side: "buy" }),
   ];
-  const result = selectTopProviders(book, {
-    ...BASE_OPTS,
-    side: "buy",
-    amount: 10,
-  });
+  // Ranking alone (spread limit off): cheapest first.
+  const ranked = selectTopProviders(book, { ...BASE_OPTS, side: "buy", amount: 10, maxQueueSpread: 1 });
+  assert.deepEqual(ranked.providerIds, ["CHEAPEST", "MIDPRICE", "EXPENSIV"]);
+  assert.equal(ranked.rate, 1500); // buy side: priced at the queue's highest
 
-  assert.deepEqual(result.providerIds, ["CHEAPEST", "MIDPRICE", "EXPENSIV"]);
+  // Default spread: the 3.6%/7% dearer backups are dropped, not priced in.
+  const result = selectTopProviders(book, { ...BASE_OPTS, side: "buy", amount: 10 });
+  assert.deepEqual(result.providerIds, ["CHEAPEST"]);
   assert.equal(result.rate, 1400);
 });
 
@@ -285,7 +291,8 @@ test("a blocked provider is never selected, even with the best rate", () => {
   const blocked = selectTopProviders(book, { ...BASE_OPTS, amount: 99.7009, excludeProviderIds: ["WYjUQLBk"] });
   assert.ok(!blocked.providerIds.includes("WYjUQLBk"));
   assert.equal(blocked.providerIds[0], "YyPrHKaI");
-  assert.equal(blocked.rate, 1483.47);
+  // etoMCRIY (1481.61) is within the queue spread, so the order is priced where it can fill too.
+  assert.equal(blocked.rate, 1481.61);
 });
 
 test("blocklist env: comma-separated exact IDs, whitespace ignored, empty means none", () => {
@@ -303,4 +310,37 @@ test("blocklist env: comma-separated exact IDs, whitespace ignored, empty means 
     if (before === undefined) delete process.env.PAYCREST_BLOCKED_PROVIDER_IDS;
     else process.env.PAYCREST_BLOCKED_PROVIDER_IDS = before;
   }
+});
+
+
+// --- queue floor pricing -----------------------------------------------------
+
+test("22 Dec 2026: priced at the queue floor, so the backup can take it when the top provider stalls", () => {
+  // YyPrHKaI topped the ~50 USDC band and filled nothing for 3 hours; etoMCRIY
+  // couldn't take orders priced at YyPrHKaI's 1456.06. HECFtPpW held ₦219.
+  const book = [
+    offer("YyPrHKaI", "1456.06", "30", "99.99", "2857541", "99.37", 2214),
+    offer("HECFtPpW", "1456.05", "0.1", "5000", "219", "100", 110),
+    offer("etoMCRIY", "1454.2", "10", "99.99", "8669547", "92.76", 6405),
+  ];
+  const r = selectTopProviders(book, { ...BASE_OPTS, amount: 49.85 });
+  assert.deepEqual(r.providerIds, ["YyPrHKaI", "etoMCRIY"]);
+  assert.equal(r.rate, 1454.2, "every queued provider must be able to fill the order's rate");
+});
+
+test("a backup far below the best rate is dropped, not allowed to reprice the user", () => {
+  const book = [
+    offer("TOPPROV1", "1456", "1", "1000", "99999999", "99"),
+    offer("NEARPROV", "1454", "1", "1000", "99999999", "99"), // 0.14% below: kept
+    offer("FARPROV1", "1440", "1", "1000", "99999999", "99"), // 1.1% below: dropped
+  ];
+  const r = selectTopProviders(book, { ...BASE_OPTS, amount: 50 });
+  assert.deepEqual(r.providerIds, ["TOPPROV1", "NEARPROV"]);
+  assert.equal(r.rate, 1454);
+});
+
+test("queue spread stays inside Paycrest's 0.2% market-rate tolerance", async () => {
+  const { MAX_QUEUE_SPREAD } = await import("./provider-routing");
+  const { PAYCREST_RATE_TOLERANCE } = await import("./paycrest-rate-cap");
+  assert.ok(MAX_QUEUE_SPREAD < PAYCREST_RATE_TOLERANCE);
 });

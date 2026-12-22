@@ -13,6 +13,15 @@ import type { MarketOffer, MarketSide, ProviderSelection } from "./types";
 export const PROVIDER_QUEUE_LIMIT = 3;
 export const DEFAULT_MIN_SUCCESS_PERCENT = 90;
 
+/**
+ * How far a backup provider's rate may sit below the best one and still join the
+ * queue. The order is priced at the *worst* rate in the queue (see below), so this
+ * bounds what a backup can cost the user. Kept under Paycrest's 0.2% tolerance
+ * around its market rate, so a floor-priced order is never rejected for being
+ * too far below it.
+ */
+export const MAX_QUEUE_SPREAD = 0.0018;
+
 export interface SelectTopProvidersOptions {
   /** Token units (e.g. USDC) actually being traded — post-bridge, not the user's input. */
   amount: number;
@@ -22,6 +31,8 @@ export interface SelectTopProvidersOptions {
   network: string;
   limit?: number;
   minSuccessPercent?: number;
+  /** Override MAX_QUEUE_SPREAD (fraction, e.g. 0.0018). */
+  maxQueueSpread?: number;
   /** Provider IDs never to select (see provider-blocklist.ts). */
   excludeProviderIds?: readonly string[];
 }
@@ -173,12 +184,29 @@ export function selectTopProviders(
     return a.offer.providerId.localeCompare(b.offer.providerId);
   });
 
-  const top = ranked.slice(0, limit);
+  // Phase D — a queue every member can actually fill.
+  //
+  // Paycrest only offers an order to a provider whose rate is at least as good
+  // for itself as the order's rate. Priced at the top provider's rate, the order
+  // can only ever go to that one provider: the "backups" quote less and can't
+  // take it. When the top provider stalls, the order sits until Paycrest
+  // refunds it (WYjUQLBk on 10 Dec 2026, YyPrHKaI on 22 Dec). So: keep only
+  // backups within MAX_QUEUE_SPREAD of the best rate, and price at the worst
+  // rate among those kept, so any of them can take the order.
+  const spread = Math.max(0, opts.maxQueueSpread ?? MAX_QUEUE_SPREAD);
+  const bestRate = ranked[0]?.rate;
+  const withinSpread = ranked.filter((e) =>
+    opts.side === "sell"
+      ? e.rate >= bestRate * (1 - spread)
+      : e.rate <= bestRate * (1 + spread),
+  );
+  const top = withinSpread.slice(0, limit);
   if (top.length === 0) return empty;
 
+  const rates = top.map((e) => e.rate);
   return {
     providerIds: top.map((e) => e.offer.providerId),
-    rate: top[0].rate,
+    rate: opts.side === "sell" ? Math.min(...rates) : Math.max(...rates),
     offers: top.map((e) => e.offer),
     relaxedSuccessFloor,
   };
