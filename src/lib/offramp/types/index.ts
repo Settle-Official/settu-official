@@ -241,7 +241,7 @@ export interface MarketOffer {
 export interface ProviderSelection {
   /** Ordered fallback queue, best first. Empty when nothing qualifies. */
   providerIds: string[];
-  /** Rate of the top-ranked offer; 0 when nothing qualifies. */
+  /** Rate every provider in the queue can fill (the worst of them); 0 when nothing qualifies. */
   rate: number;
   /** The winning offer per provider, in the same order as `providerIds`. */
   offers: MarketOffer[];

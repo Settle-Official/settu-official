@@ -259,10 +259,10 @@ test("a round 10 USDC order is priced in the band the provider will actually fil
   ];
   const q = { side: "sell", fiat: "NGN", token: "USDC", network: "base" } as const;
   // Old behaviour: priced at 10 → a band no one can fill at 9.9701.
-  const gross = selectTopProviders(book as never, { ...q, amount: 10 });
+  const gross = selectTopProviders(book as never, { ...q, amount: 10, maxQueueSpread: 0 });
   assert.equal(gross.rate, 1485.11);
   // Fixed: priced at the fill amount → a provider that can take it.
-  const fill = selectTopProviders(book as never, { ...q, amount: providerFillAmount(10) });
+  const fill = selectTopProviders(book as never, { ...q, amount: providerFillAmount(10), maxQueueSpread: 0 });
   assert.equal(fill.rate, 1485.1);
   assert.ok(fill.providerIds.includes("HECFtPpW"));
   assert.ok(!fill.providerIds.includes("YyPrHKaI"));
