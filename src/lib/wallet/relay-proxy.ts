@@ -43,6 +43,22 @@ export function enableRelayProxy(): void {
 }
 
 /**
+ * Sockets opened from now on go direct again.
+ *
+ * Needed because mobile now *starts* on the proxy (sign-client.ts): if our own
+ * proxy is the thing that's down, the fallback to direct has to actually be
+ * direct, and the shim would otherwise keep rewriting the address.
+ */
+export function disableRelayProxy(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage blocked: the in-memory flag below is what the shim reads.
+  }
+  (window as unknown as { __settuRelayProxy?: boolean }).__settuRelayProxy = false;
+}
+
+/**
  * Inline <head> script. It wraps window.WebSocket so that, while the proxy is
  * enabled, a socket for the relay host opens on our proxy with the same query
  * (auth, projectId, ua, ...). Anything else, and everything while the proxy is

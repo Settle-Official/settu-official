@@ -10,7 +10,12 @@
 import { SignClient } from "@walletconnect/sign-client";
 import { KeyValueStorage } from "@walletconnect/keyvaluestorage";
 import { ResilientStorage } from "./resilient-storage";
-import { enableRelayProxy, isRelayProxyEnabled } from "./relay-proxy";
+import {
+  disableRelayProxy,
+  enableRelayProxy,
+  isRelayProxyEnabled,
+} from "./relay-proxy";
+import { isMobileBrowser } from "../platform";
 import { isWcDebug, wcLog } from "./wc-debug";
 import { BLOCKED_NETWORK_HELP, PROPOSAL_EXPIRED_HELP } from "./network-help";
 
@@ -102,13 +107,6 @@ async function attempt<T>(
   }
 }
 
-/**
- * Pairs through the shared client, bounded, and drops that client if it fails.
- *
- * If the relay can't be reached directly, the device switches to the relay
- * proxy on our own domain (relay-proxy.ts) and tries once more. That choice is
- * remembered, so later page loads start on the proxy.
- */
 export interface ProposalExpiry {
   /** Rejects once the pairing proposal lapses. Never resolves. */
   expired: Promise<never>;
@@ -145,10 +143,56 @@ export function watchProposalExpiry(): ProposalExpiry {
   return { expired, dispose };
 }
 
+/**
+ * Pairs through the shared client, bounded, and drops that client if it fails.
+ *
+ * Which transport is tried first depends on the device, because the failure
+ * modes differ — see pairProxyFirst. Either way the winning choice is
+ * remembered, so later page loads and reconnects start there.
+ */
 export async function createPairing<T>(
   propose: (client: Client) => Promise<T>,
 ): Promise<T> {
   if (isRelayProxyEnabled()) return attempt(propose, PROXY_TIMEOUT_MS);
+  if (isMobileBrowser()) return pairProxyFirst(propose);
+  return pairDirectFirst(propose);
+}
+
+/**
+ * Phones: proxy first, direct only if our proxy is the thing that's down.
+ *
+ * Switching on a failed *pairing* was never enough. The reported failure
+ * happens after pairing succeeds: the user leaves for their wallet, the
+ * backgrounded tab drops its socket, and the reconnect hits
+ * ERR_NAME_NOT_RESOLVED because the carrier won't resolve the relay. By then
+ * createPairing has long returned, so nothing is left to catch it and the
+ * proposal simply expires.
+ *
+ * Opening on the proxy removes that: this page loaded from our own origin, so
+ * that host demonstrably resolves on this connection, and the reconnect uses
+ * the same address as the first socket. It also skips the 10s direct timeout
+ * that every blocked phone used to pay.
+ */
+async function pairProxyFirst<T>(
+  propose: (client: Client) => Promise<T>,
+): Promise<T> {
+  enableRelayProxy();
+  try {
+    return await attempt(propose, PROXY_TIMEOUT_MS);
+  } catch (error) {
+    if (!(error instanceof RelayTimeoutError)) throw error;
+    // Our proxy, not the carrier. Direct still works for most phones, so fall
+    // back rather than make a Vercel outage a total mobile outage.
+    disableRelayProxy();
+    wcLog("proxy timed out: falling back to direct");
+    return attempt(propose, DIRECT_TIMEOUT_MS);
+  }
+}
+
+/** Desktop: unchanged. Extensions and broadband mean direct nearly always wins. */
+async function pairDirectFirst<T>(
+  propose: (client: Client) => Promise<T>,
+): Promise<T> {
   try {
     return await attempt(propose, DIRECT_TIMEOUT_MS);
   } catch (error) {
