@@ -1,6 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RELAY_SOCKET_SHIM } from "./relay-proxy";
+import {
+  RELAY_SOCKET_SHIM,
+  disableRelayProxy,
+  enableRelayProxy,
+  isRelayProxyEnabled,
+} from "./relay-proxy";
+
+// enable/disable read the real globals, so stand them up for the round-trip
+// tests below. Returns the backing map so a test can see what was stored.
+function fakeBrowser() {
+  const store = new Map<string, string>();
+  const g = globalThis as Record<string, unknown>;
+  g.localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  };
+  g.window = {};
+  return store;
+}
 
 // Runs the inline <head> script against a fake page and returns the URL each
 // `new WebSocket(...)` actually opened.
@@ -71,4 +90,32 @@ test("loading the script twice doesn't double-wrap", () => {
   const once = win.WebSocket;
   new Function("window", "location", "localStorage", RELAY_SOCKET_SHIM)(win, { origin: "x" }, { getItem: () => null });
   assert.equal(win.WebSocket, once);
+});
+
+test("enable then disable leaves the device back on direct", () => {
+  const store = fakeBrowser();
+  enableRelayProxy();
+  assert.equal(isRelayProxyEnabled(), true);
+
+  disableRelayProxy();
+  assert.equal(isRelayProxyEnabled(), false);
+  // Both have to go: the shim proxies if EITHER is set, so clearing only the
+  // in-memory flag would leave mobile's fallback still routed through us.
+  assert.equal(store.get("settu:wc-relay-proxy"), undefined);
+  assert.equal(
+    (globalThis as Record<string, unknown>).window &&
+      ((globalThis as Record<string, unknown>).window as Record<string, unknown>)
+        .__settuRelayProxy,
+    false,
+  );
+});
+
+test("after disable the shim opens relay sockets direct again", () => {
+  fakeBrowser();
+  enableRelayProxy();
+  disableRelayProxy();
+  // Same state the shim would read on the fallback attempt.
+  const { Ws, opened } = loadShim({ flag: false });
+  new Ws(RELAY, []);
+  assert.equal(opened[0].url, RELAY);
 });
