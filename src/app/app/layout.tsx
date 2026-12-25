@@ -1,4 +1,4 @@
-import { Fraunces, Geist, Inter, Sora } from "next/font/google";
+import { fraunces, geist, inter, sora } from "@/lib/fonts";
 import { AppShell } from "@/components/app/AppShell";
 import { WalletBarProvider } from "@/components/app/WalletBar";
 import { ActiveWalletProvider } from "@/components/app/ActiveWallet";
@@ -8,31 +8,6 @@ import { ScreenBackProvider } from "@/components/app/ScreenBack";
 import { AgentConversationProvider } from "@/components/app/AgentConversation";
 
 // The product UI shares the landing page's type system.
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  axes: ["SOFT", "WONK"],
-  variable: "--font-fraunces",
-  display: "swap",
-});
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-sora",
-  display: "swap",
-});
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-inter",
-  display: "swap",
-});
-// Only the service-notice strip uses it (NoticeBanner.tsx).
-const geist = Geist({
-  subsets: ["latin"],
-  weight: ["400"],
-  variable: "--font-geist",
-  display: "swap",
-});
 
 export default function AppLayout({ children }: { readonly children: React.ReactNode }) {
   return (

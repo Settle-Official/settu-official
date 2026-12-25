@@ -1,4 +1,4 @@
-import { Fraunces, Sora, Inter } from "next/font/google";
+import { fraunces, inter, sora } from "@/lib/fonts";
 import { Hero } from "./Hero";
 import { Nav } from "./Nav";
 import { StatsStrip } from "./StatsStrip";
@@ -13,24 +13,6 @@ import { isFestive } from "@/lib/season";
 import "./landing.css";
 import { AnnouncementModal } from "@/components/AnnouncementModal";
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  axes: ["SOFT", "WONK"],
-  variable: "--font-fraunces",
-  display: "swap",
-});
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["400", "600"],
-  variable: "--font-sora",
-  display: "swap",
-});
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 // The page ground must match the sections painted on it: every landing
 // section is #121212, and this wrapper was #131212. One point of red is

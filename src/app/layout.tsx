@@ -1,36 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, Sora, Space_Grotesk } from "next/font/google";
+import { ibmPlexMono, sora, spaceGrotesk } from "@/lib/fonts";
 import "./globals.css";
 import "lenis/dist/lenis.css";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import { RELAY_SOCKET_SHIM } from "@/lib/wallet/relay-proxy";
 import { WcDebugOverlay } from "@/components/WcDebugOverlay";
 
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["100", "200", "300", "400", "500", "600", "700"],
-  style: ["normal", "italic"],
-  display: "swap",
-  variable: "--font-ibm-plex-mono",
-});
-
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  display: "swap",
-  variable: "--font-space-grotesk",
-});
-
-// Same config as the /app layout's Sora so next/font shares one file. It's
-// also needed here for the wallet picker modal: it mounts on <body>, outside
-// the /app layout div, and the kit writes its --swk-font-family onto <html>,
-// so --font-sora has to be defined on <html> for that var() to resolve.
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-sora",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Settu - Swift & Seamless",
