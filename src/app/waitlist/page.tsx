@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Sora } from "next/font/google";
+import { fraunces, sora } from "@/lib/fonts";
 import { SettuLogo } from "@/components/brand/SettuLogo";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
 import "@/components/landing/landing.css";
@@ -9,8 +9,6 @@ export const metadata: Metadata = {
   description: "Offramp and onramp APIs for stablecoins across Africa. Join the waitlist for early access.",
 };
 
-const fraunces = Fraunces({ subsets: ["latin"], axes: ["SOFT", "WONK"], variable: "--font-fraunces", display: "swap" });
-const sora = Sora({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-sora", display: "swap" });
 
 const POINTS = [
   ["Offramp & onramp", "Stablecoins to local currency and back, through one API."],
